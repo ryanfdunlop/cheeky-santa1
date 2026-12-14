@@ -51,7 +51,9 @@ The page calls it through `snd(...)` in `index.html`, which does nothing if the 
 `northpole/rig.js` is the Santa rig from Santa Studio v5: the painting is warped on a WebGL mesh (brows, cheeks, lip
 corners, jaw and beard on springs), the eyelids slide over the eye, and the lips make each word's shapes.
 
-- Switch: open the page once with `?rig=1` to turn it on for that browser, `?rig=0` to turn it off. Off by default.
+- Switch: Settings, New Santa animation (test). Or open the page once with `?rig=1` / `?rig=0`. Off by default.
+- `NorthPole.script(who, text)` is for connections that send no letter times (the Android app): the rig follows the
+  words by ear, pacing them while the voice sounds and closing the mouth when it is quiet.
 - Santa only for now. The other characters, and any phone without WebGL, keep the classic picture.
 - `NorthPole.speech(who, chars, times, end)` gives the rig the letters of a piece of audio and when each is heard
   (the call page does this in `onAlign`). `NorthPole.speech(null)` clears it. `NorthPole.rig()` returns its state.

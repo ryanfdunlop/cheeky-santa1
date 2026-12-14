@@ -59,10 +59,10 @@ function preloadRest(){
 /* ---------- Santa Studio v5 rig (switch: ?rig=1 once, ?rig=0 to turn off; needs WebGL, else the classic picture stays) ---------- */
 var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false};
 try{var rq=/[?&]rig=([01])/.exec(location.search);if(rq)localStorage.setItem("santa.rig",rq[1]);RIG.want=localStorage.getItem("santa.rig")==="1"}catch(e){RIG.want=/[?&]rig=1/.test(location.search)}
-function rigOn(){return !!RIG.rig&&S.who==="santa"&&!RIG.rig.lost()}
+function rigOn(){return RIG.want&&!!RIG.rig&&S.who==="santa"&&!RIG.rig.lost()}
 function rigLoad(){
   if(!RIG.want||RIG.loading)return RIG.loading;
-  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=5.0";sc.onload=res;sc.onerror=res;document.head.appendChild(sc)})
+  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=5.1";sc.onload=res;sc.onerror=res;document.head.appendChild(sc)})
     .then(function(){return Promise.all([need("santa"),need("jolly"),loadImg("cookies")])})
     .then(function(r){try{if(window.NorthPoleRig&&art.santa&&art.jolly)RIG.rig=window.NorthPoleRig.create({tiles:art.santa,body:art.jolly,cookies:r[2]})}catch(e){RIG.rig=null}});
   return RIG.loading;
@@ -511,6 +511,7 @@ var NP={
     if(o.ambience!==undefined)S.ambience=clamp(o.ambience,0,1,.75);
     if(o.snow!==undefined)S.snow=!!o.snow;
     if(o.fps!==undefined){var nf=Math.round(clamp(o.fps,15,60,30));if(nf!==S.fps){S.fps=nf;nextDue=0;lateRun=0}}
+    if(o.rig!==undefined){RIG.want=!!o.rig;if(RIG.want&&screen)rigLoad()}
     refresh(false);
     if(typeof o.personality==="string"&&baselines().indexOf(o.personality)>=0)S.personality=o.personality;
     snackSheets().forEach(need);
@@ -547,7 +548,9 @@ var NP={
     if(typeof chars==="string")RIG.rig.speechText(chars,+times,+end);else RIG.rig.speech(chars,times,end);
     return true;
   },
-  rig:function(){return RIG.rig?RIG.rig.stats():null},
+  /* no letter times (the Android app): give the rig the words now being spoken and it follows them by ear */
+  script:function(who,text){if(!RIG.rig)return false;return RIG.rig.script(who==="santa"?text:null)},
+  rig:function(){return RIG.rig&&RIG.want?RIG.rig.stats():null},
   glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
   interrupt:function(){
     closed=turn;until=0;reaction="";external=0;

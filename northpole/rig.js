@@ -212,7 +212,8 @@ function create(src){
   }
   /* letters with the time each one is heard (ElevenLabs alignment) */
   function speech(chars,times,end){
-    if(!chars){plan=[];return}
+    if(!chars){plan=[];follow=null;return}
+    follow=null;
     var word="",start=0;
     for(var i=0;i<=chars.length;i++){
       var ch=i<chars.length?String(chars[i]):" ",t=i<chars.length?+times[i]:+end;
@@ -235,6 +236,51 @@ function create(src){
     var k=(end-start)/off;
     words.forEach(function(w){addWord(w.word,start+w.at*k,start+(w.at+w.length)*k)});
     plan.sort(function(a,b){return a.start-b.start});
+  }
+  /* no times at all (the Android app's connection sends none): follow the script by ear. The words run at a learned
+     pace while the voice is sounding, wait at a full stop or comma until the voice pauses, and close whenever it is quiet. */
+  var follow=null,lastTimed=-1e9,fs={open:0,round:0};
+  function script(text){
+    if(!text||plan.length){if(!text)follow=null;return false}
+    var phrases=[],cur=null,m,re=/[A-Za-z0-9'\u2019]+[^A-Za-z0-9'\u2019]*/g;
+    while((m=re.exec(String(text)))){
+      var parts=cues(m[0]),length=parts.reduce(function(a,b){return a+b[2]},0);
+      if(!cur){cur={words:[],length:0};phrases.push(cur)}
+      cur.words.push({parts:parts,length:length,at:cur.length});cur.length+=length+24;
+      if(/[.!?,;:\u2026]/.test(m[0]))cur=null;
+    }
+    if(!phrases.length)return false;
+    follow={phrases:phrases,i:0,off:0,voiced:0,silent:0,over:0,heard:false,rate:follow?follow.rate:1};return true;
+  }
+  function followNext(F,ph){
+    if(F.voiced>120)F.rate=mix(F.rate,clamp(Math.min(F.off,ph.length)/F.voiced,.6,1.8),.5);
+    F.i++;F.off=0;F.voiced=0;F.over=0;F.heard=false;
+  }
+  function followAt(ms,dtms,level){
+    var F=follow;if(!F||ms-lastTimed<3000)return null;
+    var ph=F.phrases[F.i];if(!ph){follow=null;return null}
+    if(level>.07){
+      F.silent=0;F.heard=true;F.off+=dtms*F.rate;F.voiced+=dtms;
+      if(F.off>=ph.length){F.over+=dtms;if(F.over>260&&F.i+1<F.phrases.length){followNext(F,ph);ph=F.phrases[F.i]}}
+    }else{
+      F.silent+=dtms;
+      if(F.heard&&F.silent>150&&F.off>ph.length*.45)followNext(F,ph);
+      fs.open=0;fs.round=0;return fs;
+    }
+    if(F.off>=ph.length)return null;
+    var gate=clamp(level*3.2);
+    for(var n=0;n<ph.words.length;n++){
+      var w=ph.words[n],d=F.off-w.at;
+      if(d<0)break;
+      if(d<w.length){
+        for(var j=0;j<w.parts.length;j++){
+          var part=w.parts[j];
+          if(d<part[2]){var next=w.parts[j+1]||part,a=smooth((d/part[2]-.65)/.35);fs.open=mix(part[0],next[0],a)*gate;fs.round=mix(part[1],next[1],a);return fs}
+          d-=part[2];
+        }
+      }
+    }
+    fs.open=0;fs.round=0;return fs;
   }
   var sp={open:0,round:0};
   function speechAt(ms){
@@ -407,7 +453,9 @@ function create(src){
     var rest=ease("sleep",M.lids||0,6,dt);
     var blink=[0,1].map(function(i){return Math.max(rest,closeLid(t-blinkAt-i*.006),M.wink&&!i?closeLid(age-.28,.12,.24,.21):0)});
     var act=action(ms);if(act)blink=blink.map(function(v){return Math.max(v,act.blink)});
-    var said=act?null:speechAt(ms),amp=said?said.open:clamp(o.level||0)*.8;
+    var said=act?null:speechAt(ms);
+    if(said)lastTimed=ms;else if(!act)said=followAt(ms,dt*1000,clamp(o.level||0));
+    var amp=said?said.open:clamp(o.level||0)*.8;
     if(act)amp=act.jaw;
     var jaw=ease("jaw",amp,act?29:said?(amp<.04?35:21):amp>(state.jaw||0)?20:12,dt);
     var round=ease("round",said?said.round:0,21,dt);
@@ -455,7 +503,7 @@ function create(src){
   }
   var ROWS={Cookie:0,Milk:1,Gingerbread:2,Tequila:3};
   return {
-    frame:frame,treats:treats,speech:speech,speechText:speechText,
+    frame:frame,treats:treats,speech:speech,speechText:speechText,script:script,
     treat:function(name,cb){
       if(snack||!ROWS.hasOwnProperty(name))return false;
       if(ROWS[name]%2===0&&!cookies)return false;
@@ -464,9 +512,9 @@ function create(src){
     busy:function(){return !!snack},
     cancel:function(){if(snack&&!snack.release){snack.release=performance.now();var c=snack.cb;snack.cb=null;if(c){try{c(false)}catch(e){}}}},
     wipe:function(){if(residue)residue.wipe=performance.now()},
-    reset:function(){plan=[];snack=null;residue=null},
+    reset:function(){plan=[];follow=null;snack=null;residue=null},
     lost:function(){return lost},
-    stats:function(){return {frames:frames,words:plan.length,jaw:last.jaw||0,round:last.round||0,mood:mood,treat:snack?snack.row:-1}}
+    stats:function(){return {frames:frames,words:plan.length,follow:follow?follow.i+"/"+follow.phrases.length+"@"+follow.rate.toFixed(2):"",jaw:last.jaw||0,round:last.round||0,mood:mood,treat:snack?snack.row:-1}}
   };
 }
 window.NorthPoleRig={create:create,cues:cues,version:"5.0"};
