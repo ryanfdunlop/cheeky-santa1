@@ -48,7 +48,8 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
   text-shadow:0 2px 0 #7a4b0c,0 0 14px rgba(255,210,120,.55),0 4px 10px rgba(0,0,0,.7)}
 .curtain.open .valance{transform:translateY(-105%)}
 @media (prefers-reduced-motion:reduce){.drape,.valance{transition-duration:.01s}}
-.callover{z-index:2}
+@media (max-height:780px){.valance{height:58px}.valance span{font-size:28px}}
+.callover{z-index:2;padding-top:64px}
 .callover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;
   padding:16px 16px 22px;background:linear-gradient(rgba(10,16,22,0) 22%,rgba(10,16,22,.35) 45%,rgba(10,16,22,.85) 80%);text-align:center}
 .callover p{margin:0}
@@ -97,6 +98,7 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
 .who[data-who="rudolph"]{background:#8a5a33}
 .who[data-who="none"]{background:#55636e}
 #capText{display:inline;font-size:18px;line-height:1.3;font-weight:800}
+.capbody{max-height:calc(3 * 1.3em + 4px);font-size:18px;overflow-y:auto;overscroll-behavior:contain}
 .controls{flex:0 0 auto;background:#0d151d;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
 .row{display:flex;gap:8px;align-items:stretch}
 label.name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6}
@@ -166,7 +168,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 @media (prefers-reduced-motion:reduce){
   .bulb,.snow circle,#rud-glow,.round.mic[data-state=listening],.round.answer,.incoming{animation:none}
 }
-@media (max-height:640px){ .caption{min-height:70px} #capText{font-size:16px} .round.mic,.round.answer{width:64px;height:64px} .round{width:56px;height:56px} .bigname{font-size:30px} }
+@media (max-height:640px){ .caption{min-height:70px} #capText,.capbody{font-size:16px} .round.mic,.round.answer{width:64px;height:64px} .round{width:56px;height:56px} .bigname{font-size:30px} }
 </style>
 </head>
 <body>
@@ -360,8 +362,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   </section>
 
   <div class="caption" aria-live="polite">
+    <p class="vnote" id="voiceNote" hidden></p>
     <p class="you" id="youLine"></p>
-    <span class="who" id="capWho" data-who="none">NORTH POLE</span><p id="capText">Santa is calling. Tap Answer to pick up.</p>
+    <div class="capbody" id="capBody"><span class="who" id="capWho" data-who="none">NORTH POLE</span><p id="capText">Santa is calling. Tap Answer to pick up.</p></div>
   </div>
 
   <form class="controls" id="form" autocomplete="off">
@@ -371,7 +374,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     </div>
     <div class="dock" id="dock">
       <div class="dbtn"><button type="button" class="round key" id="keyBtn" aria-pressed="false" aria-label="Type instead">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9.500 10h1M13 10h1M16.500 10h1M7 14h10"/></svg></button><span class="rlbl">Keypad</span></div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9.500 10h1M13 10h1M16.500 10h1M7 14h10"/></svg></button><span class="rlbl">Type</span></div>
       <div class="dbtn"><button type="button" class="round mic" id="micBtn" data-state="off" disabled aria-label="Talk">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><span class="rlbl" id="micLbl">Talk</span></div>
       <div class="dbtn"><button type="button" class="round end" id="endBtn" aria-label="Hang up">
@@ -403,6 +406,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         <option value="2">18+ After hours</option>
         <option value="3">Adults Only X</option>
       </select>
+      <div class="adultok" id="adultOk" hidden>
+        <p id="adultQ">Is everyone on this call 18 or older and happy with adult humour?</p>
+        <input id="adultCode" class="field sel wide" type="password" inputmode="numeric" autocomplete="off" placeholder="Passcode" hidden>
+        <div class="row"><button type="button" class="wide" id="adultYes">Yes, all 18+</button><button type="button" class="wide" id="adultNo">Cancel</button></div>
+      </div>
       <p class="hint" id="audHint">Locked once the call starts.</p>
       <h3><label for="lenSel">Longest call</label></h3>
       <select id="lenSel" class="field sel wide">
@@ -493,10 +501,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .membox{display:flex;flex-direction:column;gap:8px}.membox h3{margin:6px 0 0}#memBox{display:flex;flex-direction:column;gap:8px}#memBox[hidden]{display:none}
 #memNotes{width:100%;border:3px solid var(--ink);border-radius:10px;font:600 15px var(--font-body);padding:8px;background:#fff;color:var(--ink)}
 #memLast{margin:0;white-space:pre-wrap;font:600 13px var(--font-body);max-height:120px;overflow:auto;background:#fff8;border-radius:8px;padding:6px}
+.vnote{margin:0 0 6px;padding:6px 10px;border-radius:8px;background:#fff3c4;border:2px solid var(--ink);font:700 13px/1.3 var(--font-body)}.vnote[hidden]{display:none}
+.adultok{display:flex;flex-direction:column;gap:8px;padding:10px;border:3px solid var(--ink);border-radius:10px;background:#fff}.adultok[hidden]{display:none}.adultok p{margin:0;font:700 14px/1.35 var(--font-body)}
 .audbox{display:flex;flex-direction:column;gap:8px}.audbox h3{margin:6px 0 0}
 .slide{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800}
 .slide input{width:100%;accent-color:#cf3b30;height:28px}
-#v4Canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;display:block;background:#0b1620}
+#v4Canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;background:#0b1620}
+#v4Back{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);filter:blur(14px) brightness(.55);display:block}
 .artv4 #scene{display:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
@@ -613,8 +624,9 @@ function useNoseBlob(b){if(noseURL)URL.revokeObjectURL(noseURL);noseURL=b?URL.cr
 try{idbGet("nose").then(function(r){if(r&&r.blob){useNoseBlob(r.blob);noseHint()}})}catch(e){}
 
 /* ---------- caption ---------- */
+function voiceNote(t){var n=$("voiceNote");n.textContent=t||"";n.hidden=!t}
 function caption(who,text){var w=$("capWho");w.dataset.who=who;
-  w.textContent=({rudolph:"RUDOLPH",none:"NORTH POLE",operator:"SWITCHBOARD"})[who]||(CH[who]?CH[who].label:"NORTH POLE");$("capText").textContent=text}
+  w.textContent=({rudolph:"RUDOLPH",none:"NORTH POLE",operator:"SWITCHBOARD"})[who]||(CH[who]?CH[who].label:"NORTH POLE");$("capText").textContent=text;var cb=$("capBody");cb.scrollTop=cb.scrollHeight}
 function setDot(id,cls){$(id).className="dot "+cls}
 
 /* ---------- reading the agent's lines ----------
@@ -670,7 +682,8 @@ function v4Load(){
   V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.0";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
-    var cv=document.createElement("canvas");cv.id="v4Canvas";cv.setAttribute("aria-hidden","true");$("artSlot").appendChild(cv);
+    var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
+    var cv=document.createElement("canvas");cv.id="v4Canvas";cv.setAttribute("aria-hidden","true");$("artSlot").appendChild(cv);fitV4();
     V4.np=np;np.onstar=function(){if(status==="connected")ctx("(A shooting star just crossed the sky behind you. If the caller mentions it, ask what they wished for and let them keep it secret.)")};
     return np.init(cv,v4Settings()).then(function(){applyV4Visible();np.setup({fps:15});np.start();if(status==="idle"&&!$("curtain").classList.contains("open"))np.pause();return np});
   });
@@ -681,7 +694,13 @@ function v4Settings(){
   if(V4.room<0)pickRoom();
   return {character:from,tier:V4.tier,location:V4.room,snow:store.get("snow","1")==="1",ambience:+store.get("amb","75")/100,intensity:+store.get("pow","74")/100};
 }
-function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas");if(c)c.style.display=V4.on?"":"none";
+/* fit the 9:16 painting: crop at most a little, then letterbox over a blurred copy of the room, faces kept in view */
+function fitV4(){var c=$("v4Canvas"),slot=$("artSlot");if(!c||!slot)return;var W=slot.clientWidth,H=slot.clientHeight;if(!W||!H)return;
+  var cover=Math.max(W/450,H/800),contain=Math.min(W/450,H/800),s=Math.min(cover,contain*1.12),w=450*s,h=800*s;
+  c.style.width=w+"px";c.style.height=h+"px";c.style.left=((W-w)/2)+"px";c.style.top=(h>H?(H-h)*.42:(H-h)/2)+"px"}
+window.addEventListener("resize",fitV4);try{new ResizeObserver(fitV4).observe($("artSlot"))}catch(e){}
+setInterval(function(){var c=$("v4Canvas"),b=$("v4Back");if(!c||!b||!V4.on||c.style.display==="none")return;try{b.getContext("2d").drawImage(c,0,0,45,80)}catch(e){}},250);
+function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas"),bk=$("v4Back");if(c)c.style.display=V4.on?"":"none";if(bk)bk.style.display=V4.on?"":"none";fitV4();
   if(V4.np){if(V4.on&&$("curtain").classList.contains("open"))V4.np.resume();else V4.np.pause()}}
 function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
 V4.speaker=function(who){
@@ -789,8 +808,13 @@ function syncV4(){
 V4.tier=v4Tier();
 
 /* ---------- live call ---------- */
-var EL=window.ElevenLabsClient,conv=null,status="idle",textOnly=false;
-var micMode=store.get("mic","tap"),micLive=false;
+var EL=window.ElevenLabsClient,conv=null,status="idle",textOnly=false,noMic=false;
+/* Mic blocked: hand the call a silent mic so the real cast voices still play, and type instead */
+var realGUM=null;
+function silentMic(on){try{var md=navigator.mediaDevices;if(!md)return false;if(!realGUM)realGUM=md.getUserMedia&&md.getUserMedia.bind(md);
+  if(!on){if(realGUM)md.getUserMedia=realGUM;return true}
+  md.getUserMedia=function(){var C=window.AudioContext||window.webkitAudioContext,c=new C(),d=c.createMediaStreamDestination(),g=c.createGain();g.gain.value=0;var o=c.createOscillator();o.connect(g);g.connect(d);o.start();return Promise.resolve(d.stream)};return true}catch(e){return false}}
+var micMode=store.get("mic2","open"),micLive=false;
 var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
 function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
@@ -818,13 +842,13 @@ function micUI(){
   var b=$("micBtn"),label,state;
   if(status==="connecting"){state="off";label="Ringing"}
   else if(status!=="connected"){state="off";label="Talk"}
-  else if(textOnly){state="off";label="Mic blocked"}
+  else if(textOnly||noMic){state="off";label="Mic blocked"}
   else if(micLive){state="listening";label=micMode==="open"?"Mute":"Tap to send"}
   else{state="idle";label=micMode==="open"?"Unmute":"Tap to talk"}
-  b.dataset.state=state;b.disabled=status!=="connected"||textOnly;$("micLbl").textContent=label;
+  b.dataset.state=state;b.disabled=status!=="connected"||textOnly||noMic;$("micLbl").textContent=label;
   $("dock").style.display=status==="idle"?"none":"";if(status==="idle"){$("typeRow").hidden=true;$("keyBtn").setAttribute("aria-pressed","false")}
 }
-function setMic(on){micLive=on;try{if(conv&&!textOnly)conv.setMicMuted(!on)}catch(e){}micUI()}
+function setMic(on){if(noMic)on=false;micLive=on;try{if(conv&&!textOnly)conv.setMicMuted(!on)}catch(e){}micUI()}
 
 var t0=0,tick=null;
 function callState(t){$("callState").textContent=t}
@@ -895,14 +919,16 @@ async function startCall(){
   var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
+  if(status==="idle"&&!conv&&!startCall.retry){if(noMic)silentMic(false);noMic=false;textOnly=false}if(!startCall.retry)voiceNote("");startCall.retry=false;
   status="connecting";curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
-    onConnect:function(){status="connected";memStart();v4CallStart();startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
-      if(!textOnly){setDot("dMic","ok");$("tMic").textContent="allowed"}
+    onConnect:function(){status="connected";memStart();v4CallStart();startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
+      if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
+      if(textOnly)voiceNote("Robot voice: the real cast voices could not start here. Typing works.");else if(noMic)voiceNote("Your mic is blocked in this browser, so type to talk. The real voices still play.");
       setMic(micMode==="open");sendCtx()},
     onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
       $("tLine").textContent="hung up";stopTimer("Call ended");showOver(true);
@@ -927,10 +953,15 @@ async function startCall(){
     conv=await EL.Conversation.startSession(opts);
   }catch(err){
     var why=explain(err);
+    if(why==="mic"&&!noMic&&!textOnly&&silentMic(true)){
+      noMic=true;setDot("dMic","bad");$("tMic").textContent="blocked. To fix: Chrome menu, Settings, Site settings, Microphone, allow this site. Typing still works.";
+      status="idle";startCall.retry=true;return startCall();
+    }
+    if(noMic&&!textOnly){silentMic(false);why="mic"}
     if(why==="mic"&&!textOnly){
       textOnly=true;setDot("dMic","bad");$("tMic").textContent="blocked. To fix: Chrome menu, Settings, Site settings, Microphone, allow this site. Typing still works.";
-      setDot("dVoice","warn");$("tVoice").textContent="phone voice while the mic is blocked";
-      status="idle";return startCall();
+      setDot("dVoice","warn");$("tVoice").textContent="robot phone voice: the real voices could not start";
+      status="idle";startCall.retry=true;return startCall();
     }
     status="idle";conv=null;micUI();showOver(true);stopTimer("Call failed");setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
   }
@@ -955,7 +986,7 @@ showName();
 $("callBtn").addEventListener("click",function(){audioCtx();startCall()});
 $("micBtn").addEventListener("click",function(){
   if(status!=="connected"){startCall();return}
-  if(textOnly)return;
+  if(textOnly||noMic)return;
   setMic(!micLive);
   if(micLive){try{conv.sendUserActivity()}catch(e){}caption("none",micMode==="tap"?"Listening. Say your piece, then tap to send.":"Open mic. Just talk.")}
 });
@@ -1017,16 +1048,19 @@ $("memWipe").addEventListener("click",function(){if(!confirm("Forget every calle
 $("v4Off").addEventListener("click",function(){setV4(false)});
 $("v4On").addEventListener("click",function(){setV4(true)});
 $("audSel").addEventListener("change",function(){
-  var t=parseInt(this.value,10);if(status!=="idle"){syncAud();return}
-  if(t>=2){
-    if(!confirm("Is everyone on this call 18 or older and happy with adult humour?")){syncAud();return}
-    if(t===3){var sel=this;sel.disabled=true;
-      checkCode(prompt("Passcode for Adults Only X")||"").then(function(ok){sel.disabled=false;
-        if(!ok){syncAud();$("audHint").textContent="Wrong passcode. Adults Only X stays locked.";return}
-        V4.tier=3;syncAud();if(V4.np)V4.np.setup({tier:3})});
-      return}
-    V4.tier=t}else{V4.tier=t;store.set("aud",String(t))}
-  syncAud();if(V4.np)V4.np.setup({tier:V4.tier});
+  var t=parseInt(this.value,10);$("adultOk").hidden=true;if(status!=="idle"){syncAud();return}
+  if(t>=2){V4.want=t;$("adultCode").hidden=t!==3;$("adultCode").value="";
+    $("adultQ").textContent=t===3?"Adults Only X. Everyone on this call must be 18 or older. Enter the passcode.":"Is everyone on this call 18 or older and happy with adult humour?";
+    $("adultYes").textContent=t===3?"Unlock":"Yes, all 18+";$("adultOk").hidden=false;if(t===3)setTimeout(function(){$("adultCode").focus()},50);return}
+  V4.tier=t;store.set("aud",String(t));syncAud();if(V4.np)V4.np.setup({tier:V4.tier});
+});
+$("adultNo").addEventListener("click",function(){$("adultOk").hidden=true;syncAud()});
+$("adultCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("adultYes").click()}});
+$("adultYes").addEventListener("click",function(){var t=V4.want,b=this;if(status!=="idle"||t<2)return;
+  function ok(){V4.tier=t;$("adultOk").hidden=true;syncAud();if(V4.np)V4.np.setup({tier:t})}
+  if(t!==3){ok();return}
+  b.disabled=true;checkCode($("adultCode").value).then(function(good){b.disabled=false;
+    if(!good){$("adultQ").textContent="Wrong passcode. Adults Only X stays locked. Try again or cancel.";$("adultCode").value="";return}ok()});
 });
 /* Adults Only X passcode, kept as a salted SHA-256 hash rather than plain text */
 var CODE_HASH="a354c7344388610c5ca7497e9abcda1d4e976ec7c6842a95c745cb3a40425f55";
@@ -1045,7 +1079,7 @@ function syncSheet(){syncV4();syncMem();["mTap","mOpen"].forEach(function(id){$(
 $("gearBtn").addEventListener("click",function(){syncSheet();$("sheet").hidden=false});
 $("closeSheet").addEventListener("click",function(){$("sheet").hidden=true});
 $("sheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true});
-["mTap","mOpen"].forEach(function(id){$(id).addEventListener("click",function(){micMode=this.dataset.m;store.set("mic",micMode);syncSheet();if(status==="connected")setMic(micMode==="open")})});
+["mTap","mOpen"].forEach(function(id){$(id).addEventListener("click",function(){micMode=this.dataset.m;store.set("mic2",micMode);syncSheet();if(status==="connected")setMic(micMode==="open")})});
 function noseHint(){var f=noseKind==="file";$("noseFileLbl").hidden=!f;
   $("noseHint").textContent=f?(noseURL?"Using your sound file. It stays on this phone only.":"Pick a short sound file. It stays on this phone only."):"Plays when his nose lights up."}
 $("noseSel").value=noseKind;noseHint();
