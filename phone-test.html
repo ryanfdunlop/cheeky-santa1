@@ -28,7 +28,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monos
 </head>
 <body>
 <h1>North Pole phone line test</h1>
-<p>Nine short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
+<p>Ten short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
 
 <div id="tests"></div>
 
@@ -51,6 +51,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monos
 var AGENT="agent_2901m9rz3ctjfc188h09969zsta1";
 var LINE="<Operator>Hello, this is Twinkle at the North Pole switchboard, running a line test. I am going to count for you. One. Two. Three. Four. Five. Six. Seven. Eight. If you heard every number, the line is working. Merry Christmas, sweetie!</Operator>";
 var TESTS=[
+ {id:"J",name:"Test 10: plain microphone",note:"NEW, run this one too. The call with the microphone's echo and noise processing switched off, which stops the phone going into call audio mode. No other tricks.",type:"websocket",plain:true},
  {id:"I",name:"Test 9: warm up the speaker, then play",note:"NEW, run this one. A very quiet hum takes the phone's hiccup first. Twinkle starts once the hum has settled, about 4 seconds after Connected.",type:"websocket",keep:true,prime:true},
  {id:"H",name:"Test 8: hold the greeting, then play",note:"NEW, run this one. Same as Test 5, but Twinkle waits 3 seconds for the phone to settle before she starts, so nothing should be chopped.",type:"websocket",keep:true,hold:3000},
  {id:"G",name:"Test 7: one microphone for the whole call",note:"NEW, run this one first. Opens the microphone once, waits 5 seconds, and the call reuses that same microphone instead of opening it again.",type:"websocket",keep:true,premic:true,onemic:true},
@@ -87,6 +88,8 @@ async function run(t){
       for(var n=t.onemic?5:6;n>0;n--){say(t,"Microphone is open. Letting the phone settle: "+n);await new Promise(function(r){setTimeout(r,1000)})}
     }catch(e){say(t,"Microphone was refused: "+(e&&e.name));RES[t.id]={heard:"mic refused",v:"none"};mark(t,false,"failed");done();return}
   }
+  if(t.plain){var md2=navigator.mediaDevices;gumWas=md2.getUserMedia;var g0=gumWas.bind(md2);
+    md2.getUserMedia=function(){NPDiag.log("plain mic: asked with echo, noise and gain processing off");return g0({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}}
   say(t,"Connecting. This takes about 5 seconds on a phone...");
   if(t.bed){bed(true);try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
   var heard=false;
