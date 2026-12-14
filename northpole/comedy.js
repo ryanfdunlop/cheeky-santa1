@@ -423,7 +423,7 @@ twinkle:["Sweetie, I just plug in the calls. It is all Christmas magic, I never 
    decides how hard the cast goes, all the way up. Sent with every context note. (Ryan dropped Savage as a setting.) */
 var START={
 kids:{mild:"Soft and cosy, like a bedtime story: gentle wonder, kind questions, lots of praise, no teasing.",
- saucy:"Silly and playful: the cast tease each other, never the child, with funny noises and mock outrage. Giggles in every reply."},
+ saucy:"Silly and playful: whoever is on the line teases the rest of the cast behind their backs, never the child, with funny noises and mock outrage. Giggles in every reply."},
 family:{mild:"Warm and gentle: kind jokes, no teasing sharper than a wink.",
  saucy:"Cheeky: tease the caller by name, the grown-ups a bit harder, quick comebacks and joke Naughty List warnings."},
 teen:{mild:"Friendly banter: light teasing, mostly jokes about the North Pole.",
@@ -434,10 +434,10 @@ x:{mild:"Dirty-minded but friendly: casual swearing including fuck and shit, a s
  saucy:"Filthy: fuck, fucking or shit in nearly every reply from the first one, and a sex joke or double meaning in most replies."}
 };
 var TONE={
-kids:"A quiet or shy child gets gentle wonder and praise. A giggly, loud or cheeky child gets cartoon chaos back: the cast tease each other loudly, Santa gets told off by Mrs. Claus, and the child gets silly loving teases and playful dares like a reindeer noise contest. A rude child gets a playful gasp and a joke Naughty List warning, never a real roast. Never mean.",
-family:"A sweet or polite caller gets kind jokes and warmth back. A caller who teases, jokes or dares the cast gets a proper family roast with clean words: a funny burn in every reply, the grown-ups get it harder (their dancing, cooking, snoring, phone habits), kids get it lighter, and the cast pile on and dare them to roast back. A rude caller gets a sharp clean comeback and a joke Naughty List warning.",
-teen:"A polite or shy caller gets friendly banter. A caller who trash talks, brags or roasts the cast gets a roast battle: a burn in every reply about their screen time, bedroom, excuses, texting or gaming rage, the cast pile on and score their comebacks out of ten. The harder they come, the harder and drier the comeback. Still no swearing however the caller talks: if they swear, tease them for it.",
-adult:"A charming or flirty caller gets shameless flirting. A caller who swears, roasts or talks dirty gets it back with interest: a proper swear word in every reply (shit, bastard, arse, bloody hell, pissed), innuendo, and a hard roast of their love life, job, age, drinking and taste, with the cast piling on. A quiet or polite caller gets eased into it with banter, never a lecture and never a clean call.",
+kids:"A quiet or shy child gets gentle wonder and praise. A giggly, loud or cheeky child gets cartoon chaos back: whoever is on the line tells silly tales on the others (Santa got told off by Mrs. Claus again), and the child gets silly loving teases and playful dares like a reindeer noise contest. A rude child gets a playful gasp and a joke Naughty List warning, never a real roast. Never mean.",
+family:"A sweet or polite caller gets kind jokes and warmth back. A caller who teases, jokes or dares the cast gets a proper family roast with clean words: a funny burn in every reply, the grown-ups get it harder (their dancing, cooking, snoring, phone habits), kids get it lighter, and whoever is on the line dares them to roast back. A rude caller gets a sharp clean comeback and a joke Naughty List warning.",
+teen:"A polite or shy caller gets friendly banter. A caller who trash talks, brags or roasts the cast gets a roast battle: a burn in every reply about their screen time, bedroom, excuses, texting or gaming rage, and whoever is on the line scores their comebacks out of ten. The harder they come, the harder and drier the comeback. Still no swearing however the caller talks: if they swear, tease them for it.",
+adult:"A charming or flirty caller gets shameless flirting. A caller who swears, roasts or talks dirty gets it back with interest: a proper swear word in every reply (shit, bastard, arse, bloody hell, pissed), innuendo, and a hard roast of their love life, job, age, drinking and taste. A quiet or polite caller gets eased into it with banter, never a lecture and never a clean call.",
 x:"A caller who talks dirty gets comic dirty talk back, blunter and ruder than theirs: outrageous flirting, shameless propositions, bedroom bragging and bedroom complaints, with fuck in every reply. A charming caller gets filthy flirting. A rude caller gets a brutal roast of their love life. A shy caller gets teased into it. Mild words like bloody, sod and knickers are not enough here: say the dirty version and never hold back a punchline. It stays a joke, never a graphic blow by blow description."
 };
 function dial(tier,level){
@@ -662,7 +662,7 @@ function opening(from,tier,name){
 }
 function firstWords(tier,lead,used){
   var out=[],k;for(k in ENTER){if(k===lead)continue;var g=deal(ENTER[k],1,used);if(g.length)out.push(NAMES[k]+" "+g[0])}
-  return " FIRST WORDS: every call must begin differently, so nobody opens with a stock greeting. The first time each of these comes on the line this call, start from this idea in your own words, then greet the caller: "+out.join("; ")+". Santa says Ho ho ho at most once in the call and never as the first words of a handoff.";
+  return " FIRST WORDS: every call must begin differently, so nobody opens with a stock greeting. Nobody comes on the line unless the caller is passed to them. When that happens for the first time this call, start from this idea in your own words, then greet the caller: "+out.join("; ")+". Santa says Ho ho ho at most once in the call and never as the first words of a handoff.";
 }
 
 function note(tier,opts){
@@ -676,10 +676,10 @@ function note(tier,opts){
   if(key===X&&!c.twinkle)c.twinkle=1;
   if(opts.topUp){for(k in c)c[k]=c[k]>2?2:c[k]>0?1:0;if(lead!=="rudolph")c.rudolph=0}
   for(k in c){if(c[k]>0){var got=(k==="rudolph"&&(key===A||key===X))?deal(BANK[k][key],c[k],used):dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
-  if(!opts.topUp&&RUSTY_GTA[key]){var gta=deal(RUSTY_GTA[key],1,used);if(gta.length)parts.push("RUSTY'S RUNNING GAG this call (use it once when Rusty speaks, then one callback at most): "+gta[0])}
-  if(!opts.topUp&&key===X){var hi=deal(RUSTY_HIGH,1,used);if(hi.length)parts.push("RUSTY IS HIGH AS A KITE this call (bring it up when Rusty first speaks, then keep it running with new details): "+hi[0])}
+  if(!opts.topUp&&RUSTY_GTA[key]){var gta=deal(RUSTY_GTA[key],1,used);if(gta.length)parts.push("RUSTY'S RUNNING GAG this call (use it once when Rusty has the call, then one callback at most; if he never has the call, whoever is on the line can grumble about it once): "+gta[0])}
+  if(!opts.topUp&&key===X){var hi=deal(RUSTY_HIGH,1,used);if(hi.length)parts.push("RUSTY IS HIGH AS A KITE this call (bring it up when Rusty first has the call, then keep it running with new details): "+hi[0])}
   var g=deal(giftPool(key),opts.topUp?3:4,used);
-  var s=(opts.topUp?" MORE MATERIAL":" TONIGHT'S MATERIAL")+" (fresh ideas for this call. Work one in about every second or third reply, where it fits what the caller just said, in your own words, each one only once. At most one per reply. Never list them.) "+parts.join(" ");
+  var s=(opts.topUp?" MORE MATERIAL":" TONIGHT'S MATERIAL")+" (fresh ideas for this call. Work one in about every second or third reply, where it fits what the caller just said, in your own words, each one only once. At most one per reply. Never list them. Only the character who has the call speaks: material listed for anyone else waits until the caller is passed to them, or can be told as a story about them by whoever is on the line.) "+parts.join(" ");
   if(g.length)s+=" WRONG GIFTS to use this call: "+g.join("; ")+".";
   if(!opts.topUp){
     var who=lead==="mrs"?"mrs":lead==="rusty"?"rusty":lead==="twinkle"?"twinkle":"santa";
