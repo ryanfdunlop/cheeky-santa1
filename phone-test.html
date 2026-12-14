@@ -28,7 +28,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monos
 </head>
 <body>
 <h1>North Pole phone line test</h1>
-<p>Eight short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
+<p>Ten short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
 
 <div id="tests"></div>
 
@@ -46,11 +46,13 @@ pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monos
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
-<script src="northpole/diag.js?v=4"></script>
+<script src="northpole/diag.js?v=5"></script>
 <script>
 var AGENT="agent_2901m9rz3ctjfc188h09969zsta1";
 var LINE="<Operator>Hello, this is Twinkle at the North Pole switchboard, running a line test. I am going to count for you. One. Two. Three. Four. Five. Six. Seven. Eight. If you heard every number, the line is working. Merry Christmas, sweetie!</Operator>";
 var TESTS=[
+ {id:"J",name:"Test 10: plain microphone",note:"NEW, run this one too. The call with the microphone's echo and noise processing switched off, which stops the phone going into call audio mode. No other tricks.",type:"websocket",plain:true},
+ {id:"I",name:"Test 9: warm up the speaker, then play",note:"NEW, run this one. A very quiet hum takes the phone's hiccup first. Twinkle starts once the hum has settled, about 4 seconds after Connected.",type:"websocket",keep:true,prime:true},
  {id:"H",name:"Test 8: hold the greeting, then play",note:"NEW, run this one. Same as Test 5, but Twinkle waits 3 seconds for the phone to settle before she starts, so nothing should be chopped.",type:"websocket",keep:true,hold:3000},
  {id:"G",name:"Test 7: one microphone for the whole call",note:"NEW, run this one first. Opens the microphone once, waits 5 seconds, and the call reuses that same microphone instead of opening it again.",type:"websocket",keep:true,premic:true,onemic:true},
  {id:"A",name:"Test 1: plain call",note:"The call on its own, nothing else on the page.",type:"websocket"},
@@ -78,7 +80,7 @@ function bed(on){
 }
 async function run(t){
   if(busy)return;lock(true);cur=t;$("ask").style.display="none";
-  NPDiag.install();NPDiag.opts.direct=!!t.direct;NPDiag.opts.keep=!!t.keep;NPDiag.opts.hold=t.hold||0;NPDiag.opts.rescue=!t.keep;NPDiag.log("==== "+t.name+" ====");
+  NPDiag.install();NPDiag.opts.direct=!!t.direct;NPDiag.opts.keep=!!t.keep;NPDiag.opts.hold=t.hold||0;NPDiag.opts.prime=!!t.prime;NPDiag.opts.rescue=!t.keep;NPDiag.log("==== "+t.name+" ====");
   if(!window.ElevenLabsClient){say(t,"The call system did not load. Check your signal and reload.");lock(false);return}
   if(t.premic){
     try{say(t,"Opening the microphone...");held=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:{ideal:1}}});
@@ -86,6 +88,8 @@ async function run(t){
       for(var n=t.onemic?5:6;n>0;n--){say(t,"Microphone is open. Letting the phone settle: "+n);await new Promise(function(r){setTimeout(r,1000)})}
     }catch(e){say(t,"Microphone was refused: "+(e&&e.name));RES[t.id]={heard:"mic refused",v:"none"};mark(t,false,"failed");done();return}
   }
+  if(t.plain){var md2=navigator.mediaDevices;gumWas=md2.getUserMedia;var g0=gumWas.bind(md2);
+    md2.getUserMedia=function(){NPDiag.log("plain mic: asked with echo, noise and gain processing off");return g0({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}}
   say(t,"Connecting. This takes about 5 seconds on a phone...");
   if(t.bed){bed(true);try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
   var heard=false;
@@ -97,7 +101,7 @@ async function run(t){
         if(m&&m.mode==="listening"&&heard){clearTimeout(endT);endT=setTimeout(function(){finish(t)},1500)}},
       onDisconnect:function(){if(cur===t&&busy)finish(t)},
       onError:function(m){say(t,"Error: "+String(m).slice(0,90))}});
-    clearTimeout(endT);endT=setTimeout(function(){finish(t)},24000);
+    clearTimeout(endT);endT=setTimeout(function(){finish(t)},t.prime?32000:24000);
   }catch(e){say(t,"Could not start: "+(e&&(e.message||e.name)||e));RES[t.id]={heard:"failed to start",v:NPDiag.state.verdict};mark(t,false,"failed");done()}
 }
 var finishing=false;

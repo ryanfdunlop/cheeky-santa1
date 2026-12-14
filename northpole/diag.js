@@ -7,7 +7,7 @@
    opts: rescue (try to restart stalled sound), direct (play straight to the speaker, skipping the audio player). */
 (function () {
   "use strict";
-  var T0 = Date.now(), LOG = [], CTX = [], D = { opts: { rescue: true, direct: false, keep: false, hold: 0 }, verdict: "", conv: null, timer: null, s: null, onVerdict: null };
+  var T0 = Date.now(), LOG = [], CTX = [], D = { opts: { rescue: true, direct: false, keep: false, hold: 0, prime: false }, verdict: "", conv: null, timer: null, s: null, onVerdict: null };
   function t() { return ((Date.now() - T0) / 1000).toFixed(1); }
   function log(m) { var line = t() + " " + m; LOG.push(line); if (LOG.length > 400) LOG.splice(0, 50); try { console.log("[diag] " + line); } catch (e) {} paint(); }
   function safe(f, d) { try { var v = f(); return v === undefined ? d : v; } catch (e) { return d; } }
@@ -62,7 +62,7 @@
     EL.Conversation.startSession = function (o) {
       o = Object.assign({}, o || {});
       var s = D.s = { chunks: 0, bytes: 0, lastChunk: 0, mode: "", spoke: 0, speakStart: 0, type: o.connectionType || "default", stalls: 0, rescued: "", lagMax: 0, wakes: 0, kicks: 0, lastWake: 0 };
-      D.verdict = ""; D.direct = false; log("call start type=" + s.type + (D.opts.direct ? " direct" : "") + (D.opts.keep ? " keep" : "") + (D.opts.hold ? " hold" + D.opts.hold : "") + (o.textOnly ? " textOnly" : ""));
+      D.verdict = ""; D.direct = false; log("call start type=" + s.type + (D.opts.direct ? " direct" : "") + (D.opts.keep ? " keep" : "") + (D.opts.hold ? " hold" + D.opts.hold : "") + (D.opts.prime ? " prime" : "") + (o.textOnly ? " textOnly" : ""));
       function wrap(name, fn) { var u = o[name]; o[name] = function (a, b) { try { fn(a, b); } catch (e) {} if (u) return u.apply(this, arguments); }; }
       wrap("onAudio", function (b64) { s.chunks++; s.bytes += Math.floor(String(b64).length * 3 / 4); s.lastChunk = Date.now(); if (s.chunks === 1) log("first sound data arrived"); });
       wrap("onModeChange", function (m) { var mode = m && m.mode; if (mode === s.mode) return; if (s.mode === "speaking" && s.speakStart) s.spoke += Date.now() - s.speakStart; s.mode = mode; s.speakStart = mode === "speaking" ? Date.now() : 0; log("mode " + mode); });
@@ -88,7 +88,8 @@
     if (D.opts.direct && oc && el) direct("asked");
     /* hold: park the speaker for the first seconds so the greeting waits (nothing is lost) while the phone settles */
     s.holding = false;
-    if (D.opts.hold && oc) { s.holding = true; log("hold: speaker parked for " + D.opts.hold + " ms"); oc.suspend().catch(function () {});
+    if (D.opts.prime && oc) prime(c, oc, ic, s);
+    else if (D.opts.hold && oc) { s.holding = true; log("hold: speaker parked for " + D.opts.hold + " ms"); oc.suspend().catch(function () {});
       setTimeout(function () { if (D.s !== s) return; s.holding = false; s.speakStart = s.mode === "speaking" ? Date.now() : 0; s.spoke = 0;
         oc.resume().then(function () { log("hold: speaker released, now " + oc.state); }, function (e) { log("hold: release refused " + (e && e.message)); }); }, D.opts.hold); }
     var last = { ot: safe(function () { return oc.currentTime; }, 0), et: safe(function () { return el.currentTime; }, 0), it: safe(function () { return ic.currentTime; }, 0), at: Date.now() }, quiet = 0, bad = 0;
@@ -131,6 +132,37 @@
         c.suspend().then(function () { return c.resume(); }).then(function () { c.__kick = false; log("keep: " + name + " restarted, now " + c.state); }, function (e) { c.__kick = false; log("keep: " + name + " restart failed " + (e && e.message)); });
       }
     });
+  }
+  /* prime: park the real speaker, let a throwaway speaker (same kind: 16 kHz context into an audio player) take the
+     phone's freeze and get restarted, and only then release the greeting */
+  function prime(c, oc, ic, s) {
+    s.holding = true; var t0 = Date.now(), A = window.AudioContext || window.webkitAudioContext, pc, pel, still = 0, lastT = 0, restarts = 0, busy = false, goodSince = 0, done = false;
+    oc.suspend().catch(function () {});
+    try {
+      pc = new A({ sampleRate: 16000 }); var o = pc.createOscillator(), g = pc.createGain(), d = pc.createMediaStreamDestination();
+      o.frequency.value = 180; g.gain.value = 0.015; o.connect(g); g.connect(d); o.start();
+      pel = new Audio(); pel.autoplay = true; pel.srcObject = d.stream; pel.play().catch(function () {}); pc.resume().catch(function () {});
+      log("prime: warm-up speaker started, greeting parked");
+    } catch (e) { log("prime: could not build warm-up " + e.message); }
+    function finish(why) {
+      if (done) return; done = true; clearInterval(iv);
+      try { if (pel) { pel.pause(); pel.srcObject = null; } if (pc) pc.close(); } catch (e) {}
+      if (D.s !== s) return;
+      s.holding = false; s.spoke = 0; s.speakStart = s.mode === "speaking" ? Date.now() : 0; s.primeMs = Date.now() - t0; s.primeRestarts = restarts;
+      oc.resume().then(function () { log("prime: released after " + s.primeMs + " ms (" + why + "), warm-up restarts " + restarts + ", speaker " + oc.state); }, function (e) { log("prime: release refused " + (e && e.message)); });
+    }
+    var iv = setInterval(function () {
+      var now = Date.now(), el = now - t0; if (D.s !== s) { finish("call ended"); return; }
+      if (!pc) { if (el > 3000) finish("no warm-up, waited 3 s"); return; }
+      var ct = pc.currentTime, moving = ct - lastT > 0.05; lastT = ct;
+      if (pc.state !== "running" && !busy) { busy = true; pc.resume().then(function () { busy = false; }, function () { busy = false; }); goodSince = 0; still = 0; }
+      else if (!moving && !busy) { still++; if (still >= 3) { busy = true; still = 0; restarts++; goodSince = 0; log("prime: warm-up froze, restarting it");
+        pc.suspend().then(function () { return pc.resume(); }).then(function () { busy = false; log("prime: warm-up restarted"); }, function () { busy = false; }); } }
+      else if (moving) { still = 0; if (!goodSince) goodSince = now; }
+      if (restarts >= 1 && goodSince && now - goodSince > 1200) finish("warm-up recovered and held");
+      else if (restarts === 0 && goodSince && now - goodSince > 3500) finish("warm-up never froze");
+      else if (el > 7000) finish("gave up waiting");
+    }, 200);
   }
   function stopWatch() { if (D.timer) { clearInterval(D.timer); D.timer = null; } }
   /* play straight from the speaker context, bypassing the hidden audio player the SDK uses */
