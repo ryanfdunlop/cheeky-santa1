@@ -34,6 +34,11 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
 .incoming{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#b9c9d6;animation:pulse 1.4s steps(2) infinite}
 .bigname{font-family:var(--font-display);font-size:38px;line-height:1.05;color:#fff}
 .from{font-size:15px;color:#d3dbe1;margin-bottom:10px!important}
+.who-pick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:min(330px,94%);margin:2px 0 10px}
+.who-pick button{min-height:40px;padding:0 12px;border-radius:20px;border:2px solid rgba(255,255,255,.55);background:rgba(10,16,22,.55);color:#fff;font:800 14px var(--font-body)}
+.who-pick button[aria-pressed=true]{background:var(--cream);color:var(--ink);border-color:var(--cream)}
+.who-pick button.dial{flex-basis:100%;max-width:260px}
+.oncall .who-pick{display:none}
 .ans{display:flex;flex-direction:column;gap:3px;width:min(260px,80%);font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6;margin-bottom:12px}
 .callbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;background:#0d151d}
 .avatar{flex:0 0 40px;height:40px;border-radius:50%;background:var(--red);border:3px solid var(--cream);color:#fff;
@@ -147,8 +152,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <div class="outer">
 <main class="app">
   <header class="callbar">
-    <div class="avatar" aria-hidden="true">S</div>
-    <div class="callid"><b>Santa Claus</b><span id="callState">North Pole, incoming call</span></div>
+    <div class="avatar" id="avatar" aria-hidden="true">S</div>
+    <div class="callid"><b id="callName">Santa Claus</b><span id="callState">North Pole, incoming call</span></div>
     <button type="button" class="gear" id="gearBtn" aria-label="Settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></svg>
     </button>
@@ -310,8 +315,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     </div>
     <div class="callover" id="callover">
       <p class="incoming" id="incoming">Incoming call</p>
-      <p class="bigname">Santa Claus</p>
+      <p class="bigname" id="bigName">Santa Claus</p>
       <p class="from">North Pole</p>
+      <div class="who-pick" role="group" aria-label="Who's on the line">
+        <button type="button" data-c="santa" aria-pressed="true">Santa</button>
+        <button type="button" data-c="mrs" aria-pressed="false">Mrs. Claus</button>
+        <button type="button" data-c="rusty" aria-pressed="false">Rusty</button>
+        <button type="button" data-c="rudolph" aria-pressed="false">Rudolph</button>
+        <button type="button" data-c="operator" aria-pressed="false" class="dial">Call the North Pole</button>
+      </div>
       <label class="ans" for="nameAns">Who's answering?
         <input type="text" id="nameAns" maxlength="24" placeholder="Your name" enterkeyhint="done">
       </label>
@@ -562,13 +574,13 @@ try{idbGet("nose").then(function(r){if(r&&r.blob){useNoseBlob(r.blob);noseHint()
 
 /* ---------- caption ---------- */
 function caption(who,text){var w=$("capWho");w.dataset.who=who;
-  w.textContent=who==="rudolph"?"RUDOLPH":who==="none"?"NORTH POLE":CH[who].label;$("capText").textContent=text}
+  w.textContent=({rudolph:"RUDOLPH",none:"NORTH POLE",operator:"SWITCHBOARD"})[who]||(CH[who]?CH[who].label:"NORTH POLE");$("capText").textContent=text}
 function setDot(id,cls){$(id).className="dot "+cls}
 
 /* ---------- reading the agent's lines ----------
    The agent marks other characters with voice tags: <MrsClaus>...</MrsClaus> and <Rusty>...</Rusty>.
    Untagged text is Santa. Audio tags like [chuckles] are performed, not shown. */
-var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa",rudolph:"rudolph"};
+var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa",rudolph:"rudolph",operator:"operator",jingle:"operator"};
 /* <Rudolph>nod</Rudolph> style tags are actions; any other words inside <Rudolph> are his (rare) spoken lines */
 var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
 function fireRud(raw){var m;RUD_ACT.lastIndex=0;
@@ -627,7 +639,7 @@ function v4Load(){
 function pickRoom(){var r=store.get("room","shuffle");V4.room=r==="shuffle"?Math.floor(Math.random()*9):Math.min(8,Math.max(0,parseInt(r,10)||0))}
 function v4Settings(){
   if(V4.room<0)pickRoom();
-  return {character:"santa",tier:V4.tier,location:V4.room,snow:store.get("snow","1")==="1",ambience:+store.get("amb","75")/100,intensity:+store.get("pow","74")/100};
+  return {character:from,tier:V4.tier,location:V4.room,snow:store.get("snow","1")==="1",ambience:+store.get("amb","75")/100,intensity:+store.get("pow","74")/100};
 }
 function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas");if(c)c.style.display=V4.on?"":"none";
   if(V4.np){if(V4.on)V4.np.resume();else V4.np.pause()}}
@@ -679,7 +691,7 @@ function v4Interrupt(){V4.pending=null;if(V4.np){V4.np.interrupt();clearTimeout(
 function v4CallStart(){
   if(!v4Ready())return;
   V4.gags=[];V4.turn++;V4.heard=false;
-  var o=v4Settings();o.fps=30;V4.np.setup(o);V4.back="santa";
+  var o=v4Settings();o.fps=30;o.character=from;V4.np.setup(o);V4.back=from==="operator"?"santa":from;
   v4Poll();
 }
 function v4CallEnd(){
@@ -689,7 +701,7 @@ function v4CallEnd(){
   if(!V4.np)return;
   V4.np.end();
   pickRoom();
-  V4.np.setup({character:"santa",tier:V4.tier,location:V4.room,fps:15});
+  V4.np.setup({character:from,tier:V4.tier,location:V4.room,fps:15});
   if(V4.on){V4.np.start()}
 }
 function v4Tools(){
@@ -781,8 +793,33 @@ function startTimer(){t0=Date.now();warned=false;LIMIT=Math.min(600,Math.max(60,
   if(x>=LIMIT&&status==="connected"){hangUp();caption("none","That's the end of the call. Tap Call back to ring Santa again.");return}
   callState("North Pole, "+Math.floor(x/60)+":"+String(x%60).padStart(2,"0"))},1000);callState("North Pole, 0:00")}
 function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
-function showOver(again){$("callover").style.display="";$("incoming").textContent=again?"Call ended":"Incoming call";$("callLbl").textContent=again?"Call back":"Answer"}
-function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()}
+function showOver(again){$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
+/* who is on the line: one of the cast rings you, or you ring the switchboard */
+var FROM={santa:{name:"Santa Claus",av:"S"},mrs:{name:"Mrs. Claus",av:"M"},rusty:{name:"Rusty the Elf",av:"R"},rudolph:{name:"Rudolph",av:"R"},operator:{name:"North Pole Switchboard",av:"NP"}};
+var from=store.get("from","santa");if(!FROM[from])from="santa";
+function syncFrom(again){
+  var f=FROM[from],op=from==="operator";
+  $("bigName").textContent=f.name;$("callName").textContent=f.name;$("avatar").textContent=f.av;
+  $("incoming").textContent=again?"Call ended":op?"Ready to dial":"Incoming call";
+  $("callLbl").textContent=again?(op?"Call again":"Call back"):op?"Call":"Answer";
+  document.querySelectorAll(".who-pick button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.c===from))});
+  if(status==="idle"&&V4.np)V4.np.setup({character:from});
+  if(status==="idle")caption("none",again?"Call ended. Tap "+(op?"Call again":"Call back")+" to ring the North Pole again.":op?"Tap Call to ring the North Pole switchboard.":f.name+" is calling. Tap Answer to pick up.");
+}
+document.querySelectorAll(".who-pick button").forEach(function(b){b.addEventListener("click",function(){if(status!=="idle")return;from=this.dataset.c;store.set("from",from);syncFrom(false)})});
+function cleanName(){return $("nameBox").value.trim().replace(/[<>\[\]{}]/g,"").slice(0,24)}
+function opening(){
+  var n=cleanName(),kid=V4.tier<=0,hi=n?" "+n:"";
+  switch(from){
+    case "mrs":return "<MrsClaus>Hello"+hi+", dear! It's Mrs. Claus. Santa is hiding from me in the kitchen, so I thought I'd ring you myself.</MrsClaus>";
+    case "rusty":return kid?"<Rusty>Uh, hi"+hi+". It's Rusty, from the workshop. Don't tell Santa I'm using his phone, okay?</Rusty>":"<Rusty>"+(n||"Hey")+"! It's Rusty. Santa's busy, so you get me. Lucky you.</Rusty>";
+    case "rudolph":return "<Rudolph>Um, hi"+hi+". It's, uh, Rudolph. I'm not really supposed to use the phone.</Rudolph>";
+    case "operator":return "<Operator>Hi"+(n?" "+n:"")+", this is Twinkle, North Pole operator! Merry Christmas, sweetie. How may I direct your call? I've got Santa, if he's not in the cookies again, Mrs. Claus, fresh out of the oven, Rudolph, he's a little shy, or his elf Rusty, if you dare.</Operator>";
+    default:return kid?"Ho ho ho! Hello"+hi+"! It's Santa, calling all the way from the North Pole. How are you today?":"[laughs] Ho ho ho!"+(n?" "+n+"!":"")+" Is that really you? My goodness, you have grown so much since we last spoke. What on earth have they been feeding you?";
+  }
+}
+function fromLine(){return from==="operator"?" WHO STARTS: the caller rang the North Pole switchboard, so Twinkle the operator answered and will put them through.":" WHO STARTS: "+FROM[from].name+" placed this call and leads it at first."}
+function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()+fromLine()}
 function effLevel(){return V4.tier<=0?"mild":level}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
 function ctx(t){try{if(conv&&status==="connected")conv.sendContextualUpdate(t)}catch(e){}}
@@ -814,10 +851,10 @@ async function startCall(){
   var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
-  status="connecting";$("callover").style.display="none";micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
+  status="connecting";$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
-    dynamicVariables:{caller_name:$("nameBox").value.trim()||"mystery caller",cheekiness:effLevel().toUpperCase()},
+    dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
     onConnect:function(){status="connected";v4CallStart();startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
@@ -856,7 +893,7 @@ async function startCall(){
 }
 async function hangUp(){var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
   try{if(c)await c.endSession()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
-  micUI();stopTimer("Call ended");showOver(true);caption("none","Call ended. Tap Call back to ring Santa again.")}
+  micUI();stopTimer("Call ended");showOver(true)}
 
 /* ---------- controls ---------- */
 var LEVELS=["mild","saucy","savage"],level=store.get("level","saucy");if(LEVELS.indexOf(level)<0)level="saucy";
@@ -919,8 +956,7 @@ $("endBtn").addEventListener("click",function(){if(status!=="idle")hangUp()});
 function openKeys(on){$("typeRow").hidden=!on;$("keyBtn").setAttribute("aria-pressed",String(on));if(on&&status==="connected")setTimeout(function(){$("msgBox").focus()},50)}
 $("keyBtn").addEventListener("click",function(){openKeys($("typeRow").hidden)});
 
-caption("none","Santa is calling. Tap Answer to pick up.");
-micUI();syncV4();if(store.get("v4","0")==="1")setV4(true);
+micUI();syncV4();syncFrom(false);if(store.get("v4","0")==="1")setV4(true);
 if(!EL){setDot("dLine","bad");$("tLine").textContent="call system did not load"}
 })();
 </script>

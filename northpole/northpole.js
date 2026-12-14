@@ -6,17 +6,18 @@
 "use strict";
 var BASE=(document.currentScript&&document.currentScript.src||"").replace(/[^\/]*$/,"");
 var now=function(){return performance.now()};
-var CAST=["santa","mrs","rusty","rudolph"];
+var CAST=["santa","mrs","rusty","rudolph","operator"]; /* operator: the switchboard, room only, nobody on screen */
 var ROOMS=["Fireside","Toy workshop","Mrs. Claus's bakery","Reindeer stable","Sleigh rooftop","Northern lights","North Pole mailroom","Christmas tree","Ice palace"];
 var SKY=[4,5,8];
-var NEEDS={santa:["santa","jolly"],mrs:["mrs"],rusty:["rusty","cast"],rudolph:["rudolph"]};
+var NEEDS={santa:["santa","jolly"],mrs:["mrs"],rusty:["rusty","cast"],rudolph:["rudolph"],operator:[]};
+var art={operator:[]};
 
 /* ---------- settings (validated) ---------- */
 var S={who:"santa",tier:-1,location:0,personality:"",intensity:.74,ambience:.75,snow:true,fps:30};
 function clamp(v,a,b,d){v=Number(v);return isFinite(v)?Math.min(b,Math.max(a,v)):d}
 
 /* ---------- assets: textures cached once, active character first ---------- */
-var imgs={},art={},waiting={};
+var imgs={},waiting={};
 function loadImg(n){
   if(imgs[n])return imgs[n];
   imgs[n]=new Promise(function(res){var i=new Image();i.decoding="async";i.onload=function(){res(i)};i.onerror=function(){res(null)};i.src=BASE+n+".webp"});
@@ -82,11 +83,12 @@ function allowList(who,tier){
   if(tier===3)a.push("Furious","Drunk","Roast");
   if(who==="mrs")a=["Listening","Jolly","Knowing","Wink","Shocked","Laughing"];
   if(who==="rudolph")a=["Listening","Smile","Yes","No","Shocked","Shy"];
+  if(who==="operator")a=["Listening"];
   return a;
 }
 function baselines(){return allowed.filter(function(r){return ["Laughing","Shocked","Yes","No","Wink"].indexOf(r)<0})}
 function defaultMood(){return S.who==="mrs"||S.who==="rudolph"?"Listening":S.who==="santa"?"Jolly":S.tier>=2?"Cheeky":"Jolly"}
-function menu(){if(S.who==="rudolph"||S.who==="mrs")return [];return ["Cookie","Milk"].concat(S.who==="santa"?["Gingerbread"]:S.tier>=2?["Spiked eggnog"]:[])}
+function menu(){if(S.who==="rudolph"||S.who==="mrs"||S.who==="operator")return [];return ["Cookie","Milk"].concat(S.who==="santa"?["Gingerbread"]:S.tier>=2?["Spiked eggnog"]:[])}
 function refresh(keepMood){
   allowed=allowList(S.who,S.tier);
   var base=baselines();
@@ -297,6 +299,7 @@ var MRS_DX=[0,5,11,0,4,10,-1,4,8],MRS_DY=[0,0,0,1,1,1,0,0,0];
 var edgePaths={};
 function edge(elf,idx){var k=(elf?"e":"s")+idx;return edgePaths[k]||(edgePaths[k]=new Path2D(EDGES[elf?"elf":"santa"][idx]))}
 function portrait(c,i,t,sway,beat){
+  if(S.who==="operator")return;
   if(S.who==="mrs"){
     /* whole-frame character: frames dissolve into each other, and she breathes from the bottom edge (which stays off screen) */
     var h=554,grow=.004*M.talk+beat*.0145+M.kick;
@@ -416,6 +419,7 @@ function render(t){
     mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:blink?1:sh||(r==="Jolly"?2:0);
     show(t,0,beat*k);return;
   }
+  if(S.who==="operator"){show(t,0,0);return}
   if(S.who==="rudolph"){deerState.r=r;deerState.age=age;deerState.blink=blink;show(t,0,0);return}
   /* the face: pose, mouth and eyes each ease to their target, so nothing snaps */
   ctx.globalAlpha=1;ctx.drawImage(mixTo(faceMix,a[pose],pose,S.who,t,60),0,0);
