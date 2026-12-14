@@ -1232,7 +1232,7 @@ document.querySelectorAll(".who-pick button").forEach(function(b){b.addEventList
    "Play the sleigh flyby again" or the switch is turned off. Every pick, Call back and transfer goes through eveRoute. */
 var EVE={mode:null,busy:false,note:"",swap:null,pass:false,guard:false,token:0,subT:[],voice:null,scene:null};
 var EVE_LINE="northpole/eve/santa-line.mp3";
-var EVE_SUBS=[[0,"Listen for the bells..."],[1.8,"Ho, ho, ho!"],[3.4,"Hi kids!"],[4.7,"Merry Christmas!"],[6.4,"I'm on my way to your home tonight."],[9,"I can't talk right now."],[10.8,"I'll patch you through to Mrs. Claus."],[13.5,"Merry Christmas!"],[15.3,""]];
+var EVE_SUBS=[[0,"Listen for the bells..."],[1.8,"Ho, ho, ho!"],[3.3,"Hi kids!"],[4.6,"Merry Christmas!"],[6.35,"I'm on my way to your home tonight."],[8.9,"I can't talk right now."],[10.55,"I'll patch you through to Mrs. Claus."],[13.15,"Merry Christmas!"],[15,""]];
 function eveSet(){var v=store.get("eve","off");return v==="soon"||v==="air"?v:"off"}
 function eveMode(){if(!EVE.mode&&window.createEveMode){try{EVE.mode=window.createEveMode("household")}catch(e){}}return EVE.mode}
 function eveRoute(id){if(eveSet()!=="air")return id;var m=eveMode();return m?m.route(id):id}
@@ -1460,7 +1460,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14-eve-3";
+var BUILD="2026-12-14-eve-4";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
