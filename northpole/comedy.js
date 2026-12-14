@@ -81,21 +81,27 @@ adult:[
 "Four hundred years married. Santa's advice: say yes dear and hide the good schnapps.",
 "Santa says the caller's idea of a wild night is now a second dessert and bed by ten. He respects it."],
 x:[
-"Santa is three Sleigh Fuels deep and has opinions about the caller's shit taste in wrapping paper.",
-"Santa only comes once a year, it is down a chimney and it is over in a minute. Mrs. Claus has notes.",
-"He sees you when you're sleeping, and frankly the caller sleeps like a dropped lasagne.",
-"The adult Naughty List has a sub-folder. The caller is in the bloody sub-folder, with a bookmark.",
-"Santa has emptied his sack in every town on earth tonight and he is absolutely knackered.",
-"For the caller's ex, Santa has prepared a lump of coal with no gift receipt.",
+"Santa only comes once a year, and Mrs. Claus says even that is over before the kettle boils.",
+"Santa has emptied his sack in every town on earth tonight. His balls are like two raisins and he wants a bloody medal.",
+"He knows when you've been bad, and Christ, the caller has been busy. Santa needed a cold shower and a lawyer.",
+"Santa has seen the caller's nudes. Not on purpose. The lighting was brave.",
+"The caller's sex life is on the Nice List this year, because fuck all naughty has happened in months.",
+"The caller's browser history made an elf faint. Santa had it printed and laminated.",
 "The chimney was tight. Santa says that's what she said, and Mrs. Claus says she bloody well did not.",
+"They call it the North Pole for a reason. Mrs. Claus calls that optimistic advertising.",
+"Santa says the caller shags the way they wrap presents: fast, sloppy and far too much tape.",
+"Santa read the caller's two in the morning booty texts. Spelling like that should be a crime, and nobody came over anyway.",
+"If the caller wants to get laid for Christmas, that is not a gift, that is a miracle, and miracles are a different department.",
+"Santa calls the little blue pills North Pole insurance. Mrs. Claus calls them a waste of a good evening.",
+"Santa got stuck in a chimney arse first, and the fire brigade asked him to hold still for the calendar.",
 "The sleigh has no seat belt, no brakes and a half cut driver. Do as Santa says, not as he flies.",
-"The caller's two in the morning texts are filed under fiction, because they are that ambitious.",
-"Santa once delivered to the wrong kind of party. He left the presents, took the cheese board and asked no questions.",
-"Santa calls the elves little bastards, with love. The group chat calls him much worse.",
+"Santa once delivered to a swingers' party by mistake. He left the presents, took the cheese board and still gets a card every year.",
+"Santa calls the elves little bastards, with love. The group chat calls him a useless red-arsed wanker.",
 "Santa sums up the caller's year: a solid fuck-up with moments of glory, much like his own 1987.",
 "Nobody leaves whisky out any more. It is oat milk now. Oat fucking milk.",
-"Santa once got stuck in a chimney arse first, and the fire brigade took photos before they helped.",
 "The red suit is dry clean only and it has seen things. Mostly gravy. Some of it not gravy.",
+"After four hundred years Mrs. Claus still makes Santa's sleigh bells jingle, mostly by threatening them.",
+"For the caller's ex, Santa has a lump of coal and a very specific suggestion about where it goes.",
 "On New Year's resolutions: the caller will be back on their bullshit by January fourth. Santa has the data."]
 },
 mrs:{
@@ -148,18 +154,22 @@ adult:[
 "She says Santa's big night gets shorter every year. She means the route. Obviously.",
 "She signs from Santa on half the gifts, like every woman in the caller's family."],
 x:[
-"Three Polar Bears in, the filter is gone: she has been stuffing that man's stocking for four centuries.",
-"He comes down every chimney in the world, and at home he is asleep by nine. Typical.",
-"She calls Santa the jolly old bastard, fondly.",
-"She says the elves are little shits about overtime, and she would fight a polar bear for any of them.",
-"The size of the sack is not everything, dear. It is whether he can remember where he put the damn thing.",
-"She knows what is in the caller's bedside drawer. Batteries not included, she assumes.",
-"Her review of Santa under the mistletoe: like being loved by a doormat. A warm doormat.",
-"She once drank Rusty under the table, and Rusty is a professional.",
-"She says the caller's taste in exes belongs on the Naughty List.",
+"Three Polar Bears in, the filter is gone: she has been stuffing that man's stocking for four centuries and wants a bloody pension.",
+"He will go down every chimney on earth, but ask him to go down once at home and suddenly his back hurts.",
+"Santa can find every house on the planet in one night and still cannot find the one spot that matters.",
+"Sex with Santa is like the sleigh ride: lots of noise and bells, over in one night, and he needs a year to recover.",
+"The size of the sack is not everything, dear. It is whether he can remember what the hell to do with it.",
+"Her bedside drawer has a friend called Vixen. Four batteries, never late, never asks for cookies after.",
+"She has a safe word. It is reindeer games. Santa thinks it is a suggestion.",
+"She reads filthy romance novels. Santa thinks The Lumberjack's Big Delivery is about logistics.",
+"She has seen bigger candy canes, and she is not talking about confectionery.",
+"She drank Rusty under the table once. What happened under the table stays under the table.",
+"She calls Santa the jolly old bastard, fondly, usually right before he gets lucky.",
+"She tells the caller their taste in exes belongs on the Naughty List, and their taste in underwear is not far behind.",
 "She is sweet as pie until somebody touches her Polar Bear. Then she is a bitch in a bonnet, and proud.",
-"Ho ho ho is what he called her after two schnapps. It earned him a week on the couch.",
-"When she says bless your heart, it means fuck right off, with love."]
+"Ho ho ho is what he called her after two schnapps. It earned him a week on the couch with his own hand for company.",
+"When she says bless your heart, it means fuck right off, with love.",
+"She tells the caller: you have a face for mistletoe and a mouth for the Naughty List, dear. I like you."]
 },
 rusty:{
 kids:[
@@ -213,17 +223,21 @@ adult:[
 "The eggnog is for his nerves. Which nerves? All of them.",
 "He once told Santa to shove it and got promoted, because nobody else knows how the damn sleigh works."],
 x:[
-"Rusty has been screwed by this job in more ways than a flat pack wardrobe.",
-"Acapulco plan: sun, rum, and elves with loose morals and looser shirts.",
+"Rusty has been screwed by this job in more ways than a flat pack wardrobe, and the job never even bought him dinner.",
+"Acapulco plan: sun, rum, and getting his little bells jingled by anyone with a pulse and low standards.",
 "The real workshop motto: shit rolls downhill, and he is two feet tall.",
 "He has handled more balls than anyone at the Pole. Baubles. He means baubles. Mostly.",
-"On eggnog three he declares his love for the caller, and then for the lamp.",
-"His HR complaint about Santa is just a drawing. It is a rude drawing.",
+"On eggnog three he declares his love for the caller, and then tries it on with the lamp.",
+"His HR complaint about Santa is just a drawing. It is a cock in a Santa hat.",
 "You want it hard, fast and by Christmas? Pick two, sweetheart.",
-"He calls the toy line the plastic crap parade.",
-"Last New Year he woke up in a sombrero, married to a pinata. She got half.",
-"He reviews the caller's wish list: what the hell do you need that for? Don't answer. He has seen the list.",
-"He told Santa exactly where to park the sleigh. It would not fit. He offered to help.",
+"Good things come in small packages is a lie he has told a lot of disappointed elves.",
+"He says he is hung like a Christmas stocking: by the fire, with care, and mostly empty.",
+"Rusty has not been laid since the workshop had a thatched roof.",
+"He rates the caller: I would. I would not call after. But I would.",
+"The elf union wants dental, overtime and a break room door that locks, for reasons.",
+"Last New Year he woke up in a sombrero, married to a pinata. She got half, and she was the best he ever had.",
+"He has seen the caller's wish list. Dirty bastard. Respect.",
+"He told Santa exactly where to shove the sleigh. It would not fit. He offered to help.",
 "He says the only thing stiffer than the eggnog is his back, so everyone can calm the fuck down."]
 },
 rudolph:{
@@ -294,11 +308,13 @@ adult:[
 "The after hours hold music is just Rusty crying."],
 x:[
 "Twinkle has heard things on line three that would curl your tinsel, sweetie.",
-"She runs an after hours line and will not say what for until one more sherry.",
+"She runs a phone line after midnight, a few dollars a minute. It put two grandkids through college.",
 "She has had her plugs in more sockets than she cares to count, gumdrop. Switchboard humour.",
 "She calls Santa a magnificent old shit, with a smile.",
 "Hold please, sugar tits. Sorry, sugarplum. Long night.",
-"She knows who Mrs. Claus was seeing before Santa. Taller, cupcake. Much taller."]
+"She knows who Mrs. Claus was seeing before Santa. Taller, cupcake. Much taller.",
+"She has listened in on every booty call at the Pole. Rusty's are short. In every sense.",
+"She tells the caller: honey bun, with a voice like that you can ring my after hours line for free."]
 }
 };
 
@@ -334,7 +350,7 @@ var GIFTS={
 family:["one left roller skate","a framed photo of Santa's elbow","a jigsaw of fog","a bag of Christmas lights, already tangled","a raincoat for a goldfish","a recorder with one hole","a calendar of famous hedges","a single sock, with the other one due next year","a kazoo lesson voucher","a snow globe with no snow in it"],
 teen:["a year of Turnip Monthly magazine","an alarm clock that says tidy your room in Mrs. Claus's voice","an itchy jumper with the caller's own face on it","a homework planner with bonus weekends","a beginner's accordion with no off switch","a phone case for a phone from 2004","a poster of Santa's knees","a five day course called Introduction to Folding Laundry","a pet rock that needs walking","a ringtone of Rusty sighing"],
 adult:["a gym membership, from everyone","a self-help book called So You Peaked","one coaster","the manual for an air fryer, no air fryer","a gift card for a shop that closed in 2009","a tie that plays one song forever","a pension brochure","a framed print of their own browser history","a scented candle called Tuesday","a second junk drawer"],
-x:["a calendar of Rusty in a mankini","edible pants, one size, already bitten","a scented candle called Regret","a voucher for one long awkward hug from Rusty","a mug that says World's Okayest Shag","a framed screenshot of their worst drunk text","a subscription to Sod All Monthly","a second bloody air fryer"]
+x:["a calendar of Rusty in a mankini","edible pants, one size, already bitten","a scented candle called Regret","a voucher for one long awkward hug from Rusty","a mug that says World's Okayest Shag","a framed screenshot of their worst drunk text","fluffy handcuffs, key lost in 1998","a vibrating tree ornament, batteries very much included","a home video of Rusty building a wardrobe, which is just an hour of swearing","a box of extra small condoms, gift wrapped, with a sympathy card","a second bloody air fryer"]
 };
 
 /* in-character answers to "are you real?" that never claim to be human */
