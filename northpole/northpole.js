@@ -62,7 +62,17 @@ var lastBlink=0,nextBlink=2200,sips=0,snack=null,deerState={r:"Listening",age:0,
 var rareAt=now()+15000;
 /* motion state: everything is driven by elapsed time, nothing by frame counts */
 var DT=33,prevT=0,shape=0,shapeAt=0,blinkDur=140,twoBlink=false,lastR="",kickAt=-1e9,noseX=273,noseY=292;
-var M={b:0,x:0,r:0,talk:0,kick:0,px:0,py:0};
+var M={b:0,x:0,r:0,talk:0,say:0,kick:0,px:0,py:0};
+/* mouth model: one continuous "how open" value, eased twice so it has no sudden starts or stops.
+   The mid and wide mouth shapes fade in over the resting mouth by how open it is, instead of switching. */
+var mouthOpen=0,wMid=0,wWide=0,midShape=2,midFree=true,closing=0;
+function mouthModel(talking){
+  mouthOpen+=(amp-mouthOpen)*(1-Math.exp(-DT/26));
+  wMid=ease((mouthOpen-.07)/.19);wWide=ease((mouthOpen-.48)/.24);
+  /* the mid shape is only swapped while the mouth is shut, so the swap is never seen */
+  if(wMid<.04){if(midFree){midShape=Math.random()<.34?4:2;midFree=false}}else if(wMid>.3)midFree=true;
+  closing+=((talking?1:0)-closing)*(1-Math.exp(-DT/(talking?70:160)));
+}
 /* nose glow show: boost 0..1.5 builds the light, flashAt fires a bright burst */
 var NOSE={boost:0,want:0,flashAt:-1e9,flashK:1};
 var RAD=.017453;
@@ -261,16 +271,43 @@ function rudolph(c,t){
   /* his mouth opens on the peaks of the voice (above its own running average), so it flaps with syllables */
   var open=shape===3||(shape>0&&amp>M.talk*.95+.02);
   if(open!==deerState.open&&t-deerState.openAt>=80){deerState.open=open;deerState.openAt=t}
-  var frame=shy?3:no?4:shock?2:r==="Smile"||deerState.open?1:deerState.blink?5:0;
+  var frame=shy?3:no?4:shock?2:r==="Smile"||deerState.open||flyAt>-1e8?1:deerState.blink?5:0;
   var xy=[[273,292],[273,289],[273,288],[275,313],[287,294],[273,292]][frame];
   /* the nose light glides with the dissolve instead of jumping between frames */
   var f=1-Math.exp(-DT/45);noseX+=(xy[0]-noseX)*f;noseY+=(xy[1]-noseY)*f;
   deerState.lean+=((shy?-.06:0)-deerState.lean)*(1-Math.exp(-DT/110));
   var x=noseX,y=noseY,sy=.006*M.b+.004*M.talk+M.kick;
+  /* where he stands: pulled back so his whole head, ears and shoulders are in the picture */
+  var px=225+M.x+(no?wave*17:0),py=DEER_Y-248*DEER_S*sy-1.2*M.talk+(nod?wave*16:0);
+  var rot=(no?wave*.065:0)+deerState.lean+M.r*.8*RAD,zx=DEER_S*(1+.002*M.b+.011*M.say),zy=DEER_S*(1+sy+.011*M.say);
+  var fly=flight(t),sprite=mixTo(deerMix,art.rudolph[frame],frame,"deer",t,45);
+  var w=fly?fly.w:0,flip=fly?fly.flip:1;
+  if(fly){
+    /* in the air: glide between his standing spot and the flight path, so take-off and landing have no jump */
+    px+=(fly.x-px)*w;py+=(fly.y-py)*w;rot+=(fly.rot-rot)*w;zx+=(fly.s-zx)*w;zy+=(fly.s-zy)*w;
+    stardust(c,t,fly);
+  }
+  /* drawn through a buffer so the room's light sits on him and, in the air, his cut-off chest melts away */
+  fg.clearRect(0,0,450,800);fg.save();fg.translate(px,py);fg.rotate(rot);fg.scale(flip*zx,zy);fg.translate(-264,-264);
+  if(fly&&art.fly){var fq=t/170%4,fa=Math.floor(fq);fg.drawImage(art.fly[fa],0,0,512,512);fg.globalAlpha=ease((fq-fa-.55)/.45);fg.drawImage(art.fly[(fa+1)%4],0,0,512,512);fg.globalAlpha=1}
+  else{
+    fg.drawImage(sprite,0,0,512,512);
+    if(fly){
+      var melt=fg.createLinearGradient(0,512-150*w,0,512);melt.addColorStop(0,"rgba(0,0,0,0)");melt.addColorStop(1,"rgba(0,0,0,"+w+")");
+      fg.globalCompositeOperation="destination-out";fg.fillStyle=melt;fg.fillRect(0,300,512,212);fg.globalCompositeOperation="source-over";
+    }
+  }
+  fg.restore();
+  relight(S.location,t,1);
+  if(fly){
+    /* distance haze: the further away he is, the more he takes on the room's own dark */
+    fg.globalCompositeOperation="source-atop";fg.globalAlpha=w*.42*(1-fly.near);fg.fillStyle=SKY.indexOf(S.location)>=0?"#16304f":"#3a1d10";fg.fillRect(0,0,450,800);
+    fg.globalAlpha=1;fg.globalCompositeOperation="source-over";
+  }
+  c.drawImage(figures,0,0);
   c.save();
-  c.translate(225+M.x+(no?wave*17:0),560-288*sy-1.2*M.talk+(nod?wave*16:0));
-  c.rotate((no?wave*.065:0)+deerState.lean+M.r*.8*RAD);c.scale(1.16*(1+.002*M.b),1.16*(1+sy));c.translate(-264,-264);
-  c.drawImage(mixTo(deerMix,art.rudolph[frame],frame,"deer",t,45),0,0,512,512);
+  c.translate(px,py);c.rotate(rot);c.scale(zx,zy);c.translate(-264,-264);
+  if(fly&&art.fly){x=FLY_NOSE[0];y=FLY_NOSE[1];if(fly.flip<0)x=528-x}
   NOSE.boost+=(NOSE.want-NOSE.boost)*(1-Math.exp(-DT/(NOSE.want>NOSE.boost?60:260)));
   var fq=(t-NOSE.flashAt)/520,fl=fq>=0&&fq<1?NOSE.flashK*Math.pow(1-fq,2):0,bo=NOSE.boost+fl;
   var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0)+bo);
@@ -284,6 +321,40 @@ function rudolph(c,t){
   if(bo>.05){c.save();c.globalCompositeOperation="screen";var room=c.createRadialGradient(225,380,20,225,380,520);
     room.addColorStop(0,"rgba(255,30,20,"+Math.min(.42,bo*.22+fl*.25)+")");room.addColorStop(1,"rgba(110,0,0,0)");c.fillStyle=room;c.fillRect(0,0,450,800);
     if(fl>.05){c.globalAlpha=Math.min(.45,fl*.3);c.fillStyle="#ff3a28";c.fillRect(0,0,450,800)}c.restore()}
+}
+/* Rudolph's flight: a few seconds around the room and back to his spot. The path is a pure function of time,
+   so it is smooth at any frame rate. "near" (0 far, 1 close) drives his size, so he sweeps away and back. */
+var DEER_S=.9,DEER_Y=594,flyAt=-1e9,flyMs=9000,FLY_NOSE=[273,292];
+function flyTiles(img){
+  var out=[],d=img.width/2;
+  for(var i=0;i<4;i++){var tl=mk(512,512);tl.getContext("2d").drawImage(img,i%2*d,Math.floor(i/2)*d,d,d,0,0,512,512);out.push(tl)}
+  return out;
+}
+function flyPoint(q){
+  var a=q*Math.PI*2,near=.5-.5*Math.cos(a*1.5+.6);
+  return {x:225+168*Math.sin(a*2+.3)*(.55+.45*near),y:250+95*Math.sin(a*3+1.1)+150*near,near:near,s:.2+.42*near};
+}
+function flight(t){
+  var e=t-flyAt;if(e<0||e>=flyMs){if(flyAt>-1e8){flyAt=-1e9;if(NP.onland)setTimeout(NP.onland,0)}return null}
+  var q=e/flyMs,p=flyPoint(q),p2=flyPoint(q+.004);
+  var vx=(p2.x-p.x)/(.004*flyMs)*1000;
+  /* a little crouch, then up; the last stretch eases him back down onto his spot */
+  p.w=ease(e/900)*ease((flyMs-e)/1100);
+  p.rot=Math.max(-.3,Math.min(.3,vx*.0011));p.flip=art.fly&&vx<0?-1:1;
+  p.y+=7*p.s*Math.sin(t*.0125);p.q=q;
+  return p;
+}
+/* a fading trail of sparkles where he has just been */
+function stardust(c,t,fly){
+  c.save();c.globalCompositeOperation="screen";
+  for(var n=1;n<=16;n++){
+    var q=fly.q-n*.0052;if(q<0)break;
+    var p=flyPoint(q),k=fly.w*(1-n/17),r=(1.2+3.2*p.s)*(.6+.4*Math.sin(n*5.3+t*.02));
+    var x=p.x+9*p.s*Math.sin(n*12.9),y=p.y+60*p.s+9*p.s*Math.cos(n*7.7)+n*1.3;
+    c.globalAlpha=k*.8;c.fillStyle=n%3?"#fff3c4":"#ffb0a0";c.beginPath();c.arc(x,y,r,0,6.284);c.fill();
+    c.globalAlpha=k*.22;c.beginPath();c.arc(x,y,r*3.2,0,6.284);c.fill();
+  }
+  c.restore();
 }
 var EDGES={elf:[
  "M0 378 Q10 351 35 344 Q58 304 107 329 Q160 261 210 327 L228 370 L197 418 H0Z",
@@ -306,17 +377,44 @@ var EDGES={elf:[
  "M0 315 L76 268 L218 250 L250 418 H0Z",
  "M0 373 L63 317 L142 264 L219 316 L224 418 H0Z"]};
 var MRS_DX=[0,5,11,0,4,10,-1,4,8],MRS_DY=[0,0,0,1,1,1,0,0,0];
+/* Her nine paintings are separate portraits, so the head sits a little differently in each. MRS_FIT places the mouth
+   (or, for frame 1, the closed eyes) of one painting onto the head of another: key = head frame * 10 + part frame,
+   value = canvas transform. Measured once from the art by image registration of the skin around each feature. */
+var MRS_FIT={2:[1,-.0051,.0051,1,.34,2.62],3:[.9994,.0339,-.0339,.9994,3.13,-2.67],4:[.9999,.0148,-.0148,.9999,.93,5.97],
+ 20:[1,.0018,-.0018,1,-1.15,-1.85],23:[.9969,.0784,-.0784,.9969,10.36,-15.57],24:[.9996,.0288,-.0288,.9996,1.8,.24],
+ 70:[1,.001,-.001,1,3.38,1.85],72:[.9997,-.0225,.0225,.9997,.08,8.56],73:[.9976,.0694,-.0694,.9976,13.36,-14.62],
+ 80:[1,-.0088,.0088,1,4.9,6.29],82:[.999,-.0438,.0438,.999,.32,17.12],83:[.9796,.201,-.201,.9796,50.55,-41.73],
+ 1:[1,.0009,-.0009,1,2.44,1.04],21:[1,-.0041,.0041,1,.13,.31]};
+var mrsParts={};
+function soft(g,x,y,rx,ry,solid){
+  g.save();g.translate(x,y);g.scale(rx,ry);
+  var grad=g.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,"white");
+  for(var i=0;i<=16;i++){var u=i/16;grad.addColorStop(solid+(1-solid)*u,"rgba(255,255,255,"+(1-u*u*(3-2*u))+")")}
+  g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
+}
+function mrsPart(b,k,alpha){
+  if(alpha<=.01||b===k)return;
+  var key=b*10+k,fit=MRS_FIT[key];if(!fit)return;
+  var p=mrsParts[key];
+  if(!p){
+    p=mrsParts[key]=mk(418,418);var g=p.getContext("2d");
+    if(k===1){soft(g,200,177,38,25,.5);soft(g,266,174,38,25,.5)}else soft(g,235,247,58,38,.5);
+    g.globalCompositeOperation="source-in";g.setTransform(fit[0],fit[1],fit[2],fit[3],fit[4],fit[5]);
+    g.drawImage(art.mrs[k],MRS_DX[k],MRS_DY[k]);
+  }
+  ctx.globalAlpha=alpha>1?1:alpha;ctx.drawImage(p,0,0);ctx.globalAlpha=1;
+}
 var edgePaths={};
 function edge(elf,idx){var k=(elf?"e":"s")+idx;return edgePaths[k]||(edgePaths[k]=new Path2D(EDGES[elf?"elf":"santa"][idx]))}
 function portrait(c,i,t,sway,beat){
   if(S.who==="operator")return;
   if(S.who==="mrs"){
-    /* whole-frame character: frames dissolve into each other, and she breathes from the bottom edge (which stays off screen) */
-    var h=554,grow=.004*M.talk+beat*.0145+M.kick;
-    c.save();c.translate((i===2?-93:-69)+h/2+M.x,812);c.rotate(M.r*.6*RAD);
-    c.scale(1+.0025*M.b+grow,1+.0065*M.b+grow);
+    /* whole-frame character, composed in render(): she breathes from the bottom edge (which stays off screen) */
+    var h=554,grow=.004*M.talk+beat*.0145+M.kick+.011*M.say;
+    fg.clearRect(0,0,450,800);fg.save();fg.translate((i===2?-93:-69)+h/2+M.x,812);fg.rotate(M.r*.6*RAD);
+    fg.scale(1+.0025*M.b+grow,1+.0065*M.b+grow);
     /* her nine frames sit a few pixels apart on the sheet; MRS_DX and MRS_DY line them up so her body holds still when the frame changes */
-    c.drawImage(mixTo(faceMix,art.mrs[mrsFrame],mrsFrame,"mrs",t,36,MRS_DX[mrsFrame],MRS_DY[mrsFrame]),-h/2,-h,h,h);c.restore();return;
+    fg.drawImage(ctx.canvas,-h/2,-h,h,h);fg.restore();relight(i,t,1);c.drawImage(figures,0,0);return;
   }
   if(S.who==="rudolph"){rudolph(c,t);return}
   var elf=S.who==="rusty",body=elf?art.cast:art.jolly;
@@ -338,19 +436,46 @@ function portrait(c,i,t,sway,beat){
     /* breathing: the group swells a touch from the bottom of the picture, so the head and shoulders rise and fall */
     var y0=elf?391:i===0?211:318,sy=.006*M.b+.004*M.talk+M.kick;
     fg.translate(225+dx*(elf?1:i===0?0:.48)+M.x,y0-(800-y0)*sy-1.2*M.talk-8*beat);
-    fg.rotate((sway+M.r)*RAD);fg.scale(scale*(1+.0025*M.b+.5*M.kick),scale*(1+sy));fg.translate(-anchor,-eye);
+    fg.rotate((sway+M.r)*RAD);scale*=1+.011*M.say;fg.scale(scale*(1+.0025*M.b+.5*M.kick),scale*(1+sy));fg.translate(-anchor,-eye);
   }
   if(!elf)fg.drawImage(body,0,0);else fg.drawImage(body,x0,0,746,1024,x0,0,746,1024);
   fg.translate(anchor,eye);fg.rotate(elf?.015:0);fg.scale(z,z);
   fg.drawImage(face,elf?-233:-225,elf?-164:-173);
   fg.restore();
-  fg.globalCompositeOperation="source-atop";
-  var cool=SKY.indexOf(i)>=0,p=S.ambience;
+  relight(i,t,1);c.drawImage(figures,0,0);
+}
+/* Room light on whoever is in the figures buffer. Each room's own picture says where its light comes from:
+   the colour and brightness of its left and right halves are measured once, the bright side lights that side of
+   the character in the room's colour and the dark side shades it, and fire, candles and the aurora flicker on top. */
+var tones=null;
+function roomTones(){
+  var w=941/3,h=1672/3,probe=mk(24,24),g=probe.getContext("2d",{willReadFrequently:true});tones=[];
+  for(var i=0;i<9;i++){
+    g.drawImage(art.places,i%3*w+2,Math.floor(i/3)*h+2,w-4,h-4,0,0,24,24);
+    var d=g.getImageData(0,0,24,24).data,side=[[0,0,0],[0,0,0]];
+    for(var y=0;y<24;y++)for(var x=0;x<24;x++){if(x>8&&x<15)continue;var j=4*(x+24*y),sd=side[x<12?0:1];sd[0]+=d[j];sd[1]+=d[j+1];sd[2]+=d[j+2]}
+    tones.push(side.map(function(v){
+      var r=v[0]/216,gr=v[1]/216,b=v[2]/216,lum=(.3*r+.59*gr+.11*b)/255,top=Math.max(r,gr,b,1);
+      /* a bright side is a light in the room's colour; a dim side is a shadow in the room's own dark */
+      return lum>.3?[255*r/top,255*gr/top,255*b/top,.07+.3*(lum-.3)]:[r*.55,gr*.55,b*.55,.3-.5*lum];
+    }));
+  }
+}
+function rgba(v,k){return "rgba("+Math.round(v[0])+","+Math.round(v[1])+","+Math.round(v[2])+","+Math.max(0,Math.min(1,v[3]*k)).toFixed(3)+")"}
+function relight(i,t,k){
+  if(!tones)roomTones();
+  var cool=SKY.indexOf(i)>=0,p=S.ambience,tn=tones[i];
+  fg.globalCompositeOperation="source-atop";fg.globalAlpha=k;
   var g=fg.createLinearGradient(0,0,450,0);
   g.addColorStop(0,cool?"#2779cc50":"#ffa24146");g.addColorStop(.53,cool?"#16235821":"#ffb13504");g.addColorStop(1,cool?"#1428435a":"#421b103a");
   fg.fillStyle=g;fg.fillRect(0,0,450,800);
-  if(i===0||i===3||i===5){fg.globalAlpha=p*(i===5?.11+.055*Math.sin(t*.001):.11+.027*Math.sin(t*.008)+.017*Math.sin(t*.014));fg.fillStyle=i===5?"#70ffdf":"#ffb943";fg.fillRect(0,0,450,800)}
-  fg.globalAlpha=1;fg.globalCompositeOperation="source-over";c.drawImage(figures,0,0);
+  g=fg.createLinearGradient(0,0,450,0);
+  var tk=cool?.65:1;g.addColorStop(0,rgba(tn[0],tk));g.addColorStop(.38,rgba(tn[0],.12));g.addColorStop(.62,rgba(tn[1],.12));g.addColorStop(1,rgba(tn[1],tk));
+  fg.fillStyle=g;fg.fillRect(0,0,450,800);
+  /* flicker: firelight and candles indoors, the aurora outside */
+  var fire=i===0||i===3,sky=i===5,f=sky?.11+.055*Math.sin(t*.001):(fire?.11:.05)+.027*Math.sin(t*.008)+.017*Math.sin(t*.014);
+  if(fire||sky||!cool){fg.globalAlpha=k*p*f;fg.fillStyle=sky?"#70ffdf":"#ffb943";fg.fillRect(0,0,450,800)}
+  fg.globalAlpha=1;fg.globalCompositeOperation="source-over";
 }
 function paint(t,sway,beat){
   var c=sc,i=S.location,w=941/3,h=1672/3;
@@ -376,7 +501,8 @@ function paint(t,sway,beat){
 var raf=0,running=false,lastDraw=0,drops=0,frames=0,startAt=0;
 function frame(t){
   raf=requestAnimationFrame(frame);
-  if(t-lastDraw<1000/S.fps-2)return;
+  /* a call (30 or more asked for) draws on every screen refresh, usually 60 a second; the idle page keeps its low rate */
+  if(S.fps<30&&t-lastDraw<1000/S.fps-2)return;
   if(lastDraw&&t-lastDraw>250)drops++;
   lastDraw=t;frames++;
   render(t);
@@ -407,26 +533,43 @@ function render(t){
   var sh=voiced(t);
   /* a change of expression gives a tiny settle, and people often blink as their face changes */
   if(r!==lastR){if(lastR){kickAt=t;if(Math.random()<.4&&nextBlink-t>250)nextBlink=t+60}lastR=r}
-  /* blinks: uneven gaps, the odd quick double blink, the odd long stare; Mrs. Claus waits for a pause in her speech */
+  /* blinks: uneven gaps, the odd quick double blink, the odd long stare */
   if(t>nextBlink){
-    if(S.who==="mrs"&&sh)nextBlink=t+220;
-    else{
-      lastBlink=t-18;blinkDur=125+Math.random()*60;
-      if(!twoBlink&&Math.random()<.13){twoBlink=true;nextBlink=t+blinkDur+70+Math.random()*90}
-      else{twoBlink=false;nextBlink=t+(Math.random()<.18?900+Math.random()*900:2000+Math.random()*3400)+(Math.random()<.15?2600:0)}
-    }
+    lastBlink=t-18;blinkDur=125+Math.random()*60;
+    if(!twoBlink&&Math.random()<.13){twoBlink=true;nextBlink=t+blinkDur+70+Math.random()*90}
+    else{twoBlink=false;nextBlink=t+(Math.random()<.18?900+Math.random()*900:2000+Math.random()*3400)+(Math.random()<.15?2600:0)}
   }
   var shut=lid(t),blink=shut>.45;
   /* idle life: breathing, a slow drift of the head and shoulders, a small lift while speaking */
   var ph=t*.0015,kq=(t-kickAt)/340;
   M.b=Math.sin(ph+.35*Math.sin(ph));
-  M.x=1.5*Math.sin(t*.00041+.7)+.8*Math.sin(t*.00093);
-  M.r=.3*Math.sin(t*.00033)+.15*Math.sin(t*.00079+2.1);
+  M.x=2.2*Math.sin(t*.00041+.7)+1.1*Math.sin(t*.00093);
+  M.r=.45*Math.sin(t*.00033)+.22*Math.sin(t*.00079+2.1);
   M.talk+=(amp-M.talk)*(1-Math.exp(-DT/110));
+  /* while speaking the head keeps gently moving, the way people nod along to their own words */
+  var talking=t-lastLevel<400;
+  M.say+=((talking?1:0)-M.say)*(1-Math.exp(-DT/(talking?260:520)));
+  M.r+=M.say*(.6*Math.sin(t*.0029)+.34*Math.sin(t*.0047+1.3));
+  M.x+=M.say*1.4*Math.sin(t*.0021+.5);
+  mouthModel(talking);
   M.kick=kq<1?.007*Math.sin(Math.PI*Math.min(1,kq*1.6))*(1-kq):0;
   M.px=2*Math.sin(t*.00023+1.3)+.8*Math.sin(t*.00061);M.py=2.2*Math.sin(t*.00019)+.8*Math.cos(t*.00053);
   if(S.who==="mrs"){
-    mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:blink?1:sh||(r==="Jolly"?2:0);
+    /* her head holds one steady painting per mood; only her mouth and eyelids move on top of it */
+    mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:r==="Jolly"?2:0;
+    var b=mrsFrame;
+    ctx.globalAlpha=1;ctx.globalCompositeOperation="copy";
+    ctx.drawImage(mixTo(faceMix,a[b],b,"mrs",t,70,MRS_DX[b],MRS_DY[b]),0,0);
+    ctx.globalCompositeOperation="source-atop";
+    if(b!==5&&b!==6){
+      /* on an open-mouthed head her lips close for speech, then open again through her own smile */
+      var own=b===2&&midShape===2;
+      if(b!==0&&b!==7)mrsPart(b,0,closing*(own?1-wMid:1));
+      if(!own)mrsPart(b,b>2?2:midShape,wMid);
+      mrsPart(b,3,wWide);
+      if(b<3)mrsPart(b,1,shut);
+    }
+    ctx.globalCompositeOperation="source-over";
     show(t,0,beat*k);return;
   }
   if(S.who==="operator"){show(t,0,0);return}
@@ -434,9 +577,9 @@ function render(t){
   /* the face: pose, mouth and eyes each ease to their target, so nothing snaps */
   ctx.globalAlpha=1;ctx.drawImage(mixTo(faceMix,a[pose],pose,S.who,t,60),0,0);
   if(!laugh&&pose!==8&&pose!==6)feature(a[1],"blink",elf,drunk?Math.max(shut,ease((Math.sin(t*.0028)-.9)/.07)):shut);
-  var talking=t-lastLevel<400;
-  var mouth=laugh?(beat>.36?5:4):sh?sh:talking?0:pose;
-  ctx.drawImage(mixTo(mouthMix,layer(a[mouth],"mouth",elf),mouth,S.who,t,laugh?30:38),0,0);
+  var mouth=laugh?(beat>.36?5:4):talking?0:pose;
+  ctx.drawImage(mixTo(mouthMix,layer(a[mouth],"mouth",elf),mouth,S.who,t,laugh?30:60),0,0);
+  if(!laugh){feature(a[midShape],"mouth",elf,wMid);feature(a[3],"mouth",elf,wWide)}
   if(r==="Cheeky"&&shut<.05)feature(a[1],"wink",elf,ease((Math.sin(t*.003)-.965)/.025));
   var sway=drunk?(r==="Drunk"?3:1.5)*Math.sin(t*.0027)*k:0;
   show(t,sway,beat*k);
@@ -458,7 +601,7 @@ function setWho(who,snap){
   if(CAST.indexOf(who)<0||who===S.who)return false;
   if(snap!==false&&screen&&art[S.who]&&snapshot(300)){zoomAt=fadeAt;holding=fadeAt}
   if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
-  S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";loadFor(who);snackSheets().forEach(need);refresh(false);return true;
+  S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";mouthOpen=0;closing=0;flyAt=-1e9;loadFor(who);snackSheets().forEach(need);refresh(false);return true;
 }
 var NP={
   rooms:ROOMS.slice(),
@@ -502,6 +645,17 @@ var NP={
     reaction="";until=0;if(running)snapshot(240);snack={name:name,start:now(),row:menu().indexOf(name),cb:cb};return true;
   },
   retro:function(id){return id===turn&&id>closed?memory():false},
+  /* Rudolph flies a lap of the room and lands back in place. Only while he is the one on screen. Returns the
+     length in ms, or false. Optional full-body flying art (northpole/rudolph-fly.webp, four 512 px frames in a
+     2 by 2 sheet) is picked up when present; until then his portrait flies. */
+  fly:function(ms){
+    if(S.who!=="rudolph"||!art.rudolph||flyAt>-1e8)return false;
+    flyMs=Math.round(clamp(ms,4000,20000,9000));flyAt=now()+(running?0:50);
+    if(!waiting["rudolph-fly"])waiting["rudolph-fly"]=loadImg("rudolph-fly").then(function(img){if(img)art.fly=flyTiles(img)});
+    return flyMs;
+  },
+  flying:function(){return flyAt>-1e8},
+  onland:null,
   star:function(){if(SKY.indexOf(S.location)<0||meteorStart>=0)return false;meteorStart=now();meteorDir=-meteorDir;return true},
   onstar:null,
   glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
