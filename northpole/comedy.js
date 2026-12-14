@@ -281,19 +281,27 @@ teen:[
 "He wants headphones for the flight. Santa says no.",
 "Comet left him on read."],
 adult:[
-"Rudolph is the designated driver. Somebody has to fly this thing.",
-"He saw Rusty dancing at the after party and cannot unsee it.",
-"He once took Santa's keys away. The sleigh has no keys. It was symbolic.",
-"He sips hot chocolate and quietly judges all of them.",
-"He begs them to stop telling that story.",
-"He asks the caller to please be the normal adult on this call."],
+"Rudolph is the designated driver and he is terrified, because the passengers are these people.",
+"Rusty tells Rudolph his nose looks like a brake light on a clown car. Rudolph says sorry.",
+"Rudolph apologises for the weather. Nobody asked him about the weather.",
+"Santa says Rudolph flies like a shopping trolley with a wonky wheel. Rudolph agrees, quietly.",
+"Rudolph asks if he can go and stand outside. Mrs. Claus says no, dear, you are the entertainment.",
+"Rudolph's voice cracks on the word hello and Rusty makes him say it three more times.",
+"Rudolph flinches every time somebody laughs, and around here that is a damn workout.",
+"Rudolph is holding a hot chocolate with both hooves and it is still spilling.",
+"Santa says Rudolph only got the job because of the nose. Rudolph says he knows. He says thank you.",
+"Rudolph has rehearsed one sentence for this call and Rusty interrupts it every time."],
 x:[
-"After Mrs. Claus's joke: nope, nope, nope, and he walks out.",
-"He is the sober one and he is writing all of this down for therapy.",
-"He is telling the other reindeer nothing. They would never sleep again.",
-"He has switched his nose off so nobody can find him.",
-"His nose is red because he is blushing, because of you people.",
-"He never swears. The closest he gets is oh, fudge."]
+"Rusty calls Rudolph a nervous little shit with a night light for a face. Rudolph says, um, fair.",
+"Rudolph is the sober one and he is writing all of this down for his therapist. The therapist has a waiting list. It is just Rudolph.",
+"Santa tells Rudolph to grow a pair. Rudolph says he is trying. Santa says try fucking harder.",
+"After Mrs. Claus's joke Rudolph says nope, nope, nope, and Rusty blocks the door.",
+"Rudolph has switched his nose off so nobody can find him. Rusty switches it back on.",
+"Rudolph never swears. The closest he gets is oh, fudge, and Rusty makes him apologise for the language.",
+"Mrs. Claus tells Rudolph to cover his ears. He has hooves. He just stands there and hears all of it.",
+"Rudolph's nose is flickering like a faulty fucking smoke alarm, and Santa tells him so.",
+"Rudolph asks, very quietly, if this call is nearly over. Everyone says no at the same time.",
+"Rusty says Rudolph is so jumpy he once apologised to a coat rack. Rudolph says it looked upset."]
 },
 twinkle:{
 kids:[
@@ -479,9 +487,10 @@ function note(tier,opts){
   var lead=opts.from==="operator"?"twinkle":opts.from;
   if(lead&&c[lead]!==undefined)c[lead]+=2;
   if(key===X&&lead==="twinkle")c.twinkle+=2;
+  if((key===A||key===X)&&c.rudolph<2&&!opts.topUp)c.rudolph=2;
   if(key===X&&!c.twinkle)c.twinkle=1;
   if(opts.topUp){for(k in c)c[k]=c[k]>2?2:c[k]>0?1:0;if(lead!=="rudolph")c.rudolph=0}
-  for(k in c){if(c[k]>0){var got=dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
+  for(k in c){if(c[k]>0){var got=(k==="rudolph"&&(key===A||key===X))?deal(BANK[k][key],c[k],used):dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
   if(!opts.topUp&&RUSTY_GTA[key]){var gta=deal(RUSTY_GTA[key],1,used);if(gta.length)parts.push("RUSTY'S RUNNING GAG this call (use it once when Rusty speaks, then one callback at most): "+gta[0])}
   if(!opts.topUp&&key===X){var hi=deal(RUSTY_HIGH,1,used);if(hi.length)parts.push("RUSTY IS HIGH AS A KITE this call (bring it up when Rusty first speaks, then keep it running with new details): "+hi[0])}
   var g=deal(giftPool(key),opts.topUp?3:4,used);
