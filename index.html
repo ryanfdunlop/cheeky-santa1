@@ -922,7 +922,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.6";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.7";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -946,16 +946,21 @@ setInterval(function(){var c=$("v4Canvas"),b=$("v4Back");if(!c||!b||!V4.on||c.st
 function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas"),bk=$("v4Back");if(c)c.style.display=V4.on?"":"none";if(bk)bk.style.display=V4.on?"":"none";fitV4();
   if(V4.np){if(V4.on&&$("curtain").classList.contains("open"))V4.np.resume();else V4.np.pause()}}
 function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
-V4.speaker=function(who){
+/* Calm cuts: the picture stays on one face for a couple of seconds at least, and a quick line from someone
+   off screen (before the one on screen carries on) is heard from the side instead of cutting there and back. */
+var HOLD_MS=2400,ASIDE_N=60;
+V4.speaker=function(who,n,next){
   if(!v4Ready()||!who||who==="none")return;
   /* Christmas Eve, Santa in the air: he is never shown in the room */
   if(who==="santa"&&eveRoute("santa")!=="santa")who=V4.back&&V4.back!=="santa"?V4.back:"mrs";
-  if(who!=="rudolph")V4.back=who;
-  if(V4.rudT&&who===V4.back)return; /* Rudolph is mid nod: let it finish, then go back to the speaker */
-  if(who===V4.np.options().character)return;
-  if(V4.rudT&&who!=="rudolph"){clearTimeout(V4.rudT);V4.rudT=null}
-  V4.mute=false;
-  V4.np.character(who);
+  var np=V4.np,cur=np.options().character;
+  if(V4.rudT&&who!=="rudolph"){V4.back=who;return} /* Rudolph is mid nod: let it finish, then go back to the speaker */
+  clearTimeout(V4.swT);V4.swT=null;
+  if(who===cur){V4.mute=false;if(who!=="rudolph")V4.back=who;return}
+  if(V4.swAt&&n&&n<ASIDE_N&&next===cur){V4.mute=true;return}
+  function go(){V4.swT=null;if(!v4Ready()||status!=="connected")return;V4.mute=false;if(who!=="rudolph")V4.back=who;V4.swAt=Date.now();np.character(who)}
+  var wait=V4.swAt?HOLD_MS-(Date.now()-V4.swAt):0;
+  if(wait>0){V4.mute=true;V4.swT=setTimeout(go,wait)}else go();
 };
 V4.rudolph=function(a){
   if(!v4Ready())return;
@@ -1072,17 +1077,17 @@ function v4RunSnack(){
     if(!ok)V4.np.character(V4.back||"santa");
   },280);
 }
-function v4Interrupt(){V4.pending=null;resp.cues=[];if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
+function v4Interrupt(){V4.pending=null;resp.cues=[];clearTimeout(V4.swT);V4.swT=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
 function v4CallStart(){
   if(!v4Ready())return;
-  V4.gags=[];V4.turn++;V4.heard=false;PROPS.seen={};PROPS.lastAt=0;PROPS.toastAt=0;propsLoad();
+  V4.gags=[];V4.turn++;V4.heard=false;V4.mute=false;clearTimeout(V4.swT);V4.swT=null;V4.swAt=Date.now();PROPS.seen={};PROPS.lastAt=0;PROPS.toastAt=0;propsLoad();
   var o=v4Settings();o.fps=30;o.character=from;V4.np.setup(o);V4.back=from==="operator"?(eveSet()==="air"?"mrs":"santa"):from;
   v4Poll();
 }
 function v4CallEnd(){
   try{memSave()}catch(e){}
   if(!EVE.busy){EVE.note="";if(EVE.swap){from=EVE.swap;EVE.swap=null}}
-  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
+  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.swT);V4.swT=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
   /* clear adult session state: back to the stored (never adult) audience */
   V4.tier=v4Tier();syncAud();propsDropAdult();resp.cues=[];
   if(V4.np&&V4.np.propOff)V4.np.propOff();
@@ -1100,7 +1105,7 @@ function v4Tools(){
       who=who.indexOf("mrs")===0?"mrs":who==="rusty"||who==="santa"||who==="rudolph"?who:"";
       var e=String(p.expression||"").trim();e=e.charAt(0).toUpperCase()+e.slice(1).toLowerCase();
       var ms=Number(p.durationMs);if(!isFinite(ms))ms=1400;
-      if(who&&who!==V4.np.options().character)V4.speaker(who);
+      if(who&&who!==V4.np.options().character)return "ok"; /* a reaction never cuts the picture away from whoever is talking */
       var ok=V4.np.cue(V4.turn,e,ms);
       return ok?"ok":"Not allowed. Allowed now: "+V4.np.options().allowed.join(", ");
     },
@@ -1162,7 +1167,7 @@ var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
 function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1;resp.cues=[];resp.cueDone=0}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);eveWatch(raw);try{cueScan()}catch(e){}if(resp.seg>=0)showSeg(resp.seg,true)}
-function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who);snd("speaker",s.who)}}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who,s.n,(resp.segs[i+1]||{}).who);snd("speaker",s.who)}}
 function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
@@ -1455,7 +1460,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14-eve-2";
+var BUILD="2026-12-14-eve-3";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 

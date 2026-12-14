@@ -713,7 +713,7 @@ function show(t,sway,beat){
 function validTurn(id){return Number.isInteger(id)&&id>closed&&id>=turn}
 function setWho(who,snap){
   if(CAST.indexOf(who)<0||who===S.who)return false;
-  if(snap!==false&&screen&&art[S.who]&&snapshot(300)){zoomAt=fadeAt;holding=fadeAt}
+  if(snap!==false&&screen&&art[S.who]&&snapshot(480)){zoomAt=fadeAt;holding=fadeAt}
   if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   if(toast){var tc=toast.cb;toast=null;if(tc)try{tc(false)}catch(e){}}
   prop=null;vis=0;visNow=0;visAt=-1e9;gaze.on=false;gaze.a=0;browA=0;turnK=0;turnNext=0;
