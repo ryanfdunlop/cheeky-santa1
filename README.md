@@ -34,3 +34,12 @@ Turned on per phone in the gear menu (Painted V4), or with `?v4=1` (and `?v4=0` 
 - Longest call: 3, 5 or 10 minutes. Santa gets a nudge to say goodbye 25 seconds before the end. The agent itself also stops at 600 seconds.
 
 Window API: `NorthPole.setup({character, tier, location, snow, ambience, intensity})`, `cue(turn, expression, ms)`, `level(turn, 0..1)`, `action(turn, snack)`, `interrupt()`, `end()`, `options()`.
+
+## TV party mode
+
+Settings, "Party mode on the TV" (or `?tv=1` / `?tv=0`). The phone mirrors its screen to the TV with Android's own Cast, Screen Cast or Smart View, and the page lays the call out sideways: painting on the left, big captions on the right, a green "Your turn" light, small controls. The phone stays the mic and the buttons.
+
+- `party.css` and `party.js` hold all of it. The layout only applies when party mode is on and the screen is sideways (`body.tv`).
+- Turning it on asks for full screen and locks the phone sideways. Enter, Answer and Call do the same if full screen was left.
+- Echo guard (on by default in party mode): the mic closes while a character talks and reopens 1.2 seconds after, because a mirrored TV plays sound late and the cast would hear itself. `party.js` does this by wrapping `Conversation.startSession`, so the call code is untouched.
+- No Cast receiver app, no second device and no server are involved. Chrome on Android cannot send a plain web page to a Chromecast by itself, which is why this uses screen mirroring.
