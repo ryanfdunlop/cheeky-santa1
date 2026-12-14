@@ -506,7 +506,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
           <option value="file">My own sound file</option>
           <option value="off">Off</option>
         </select>
-        <button type="button" class="sq" id="noseTest">Test</button>
+        <button type="button" class="sq" id="noseTest">Test</button><button type="button" class="sq" id="glowTest">Glow show</button>
       </div>
       <label class="wide filebtn" id="noseFileLbl" hidden>Choose a sound from this phone
         <input type="file" id="noseFile" accept="audio/*">
@@ -752,17 +752,54 @@ function tone(c,o){var t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.cr
   osc.frequency.setValueAtTime(o.f0,t);osc.frequency.exponentialRampToValueAtTime(o.f1||o.f0,t+(o.glide||o.dur));
   if(o.vib){var l=c.createOscillator(),lg=c.createGain();l.frequency.value=o.vib;lg.gain.value=o.vdepth||12;l.connect(lg);lg.connect(osc.frequency);l.start(t);l.stop(t+o.dur)}
   g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(o.vol||.25,t+(o.atk||.02));g.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);
-  osc.connect(g);g.connect(c.destination);osc.start(t);osc.stop(t+o.dur+.05)}
+  osc.connect(g);g.connect(o.dest||c.destination);osc.start(t);osc.stop(t+o.dur+.05)}
 var NOSE={
-  glow:function(c){tone(c,{f0:330,f1:990,glide:.32,dur:.9,vib:7,vdepth:18,vol:.22});tone(c,{f0:660,f1:1980,glide:.32,dur:.7,vib:7,vdepth:30,vol:.07,type:"triangle"});tone(c,{f0:2640,dur:.5,at:.3,vol:.03,vib:9,vdepth:40})},
-  bwong:function(c){tone(c,{f0:520,f1:260,glide:.5,dur:.75,vib:9,vdepth:25,vol:.22,type:"triangle"});tone(c,{f0:1040,f1:520,glide:.5,dur:.5,vol:.06})},
-  twinkle:function(c){[1320,1760,2093,2637].forEach(function(f,i){tone(c,{f0:f,dur:.35,at:i*.07,vol:.12})})}
+  glow:function(c,d){tone(c,{f0:330,f1:990,glide:.32,dur:.9,vib:7,vdepth:18,vol:.22,dest:d});tone(c,{f0:660,f1:1980,glide:.32,dur:.7,vib:7,vdepth:30,vol:.07,type:"triangle",dest:d});tone(c,{f0:2640,dur:.5,at:.3,vol:.03,vib:9,vdepth:40,dest:d})},
+  bwong:function(c,d){tone(c,{f0:520,f1:260,glide:.5,dur:.75,vib:9,vdepth:25,vol:.22,type:"triangle",dest:d});tone(c,{f0:1040,f1:520,glide:.5,dur:.5,vol:.06,dest:d})},
+  twinkle:function(c,d){[1320,1760,2093,2637].forEach(function(f,i){tone(c,{f0:f,dur:.35,at:i*.07,vol:.12,dest:d})})}
 };
 function noseSound(){
   if(noseKind==="off")return;
   if(noseKind==="file"&&noseURL){var a=new Audio(noseURL);a.volume=.8;a.play().catch(function(){});return}
   var c=audioCtx();if(c)(NOSE[noseKind]||NOSE.glow)(c);
 }
+/* ---------- Rudolph's nose show: 15 seconds, brighter and redder, flashing on the loud moments of the sound ---------- */
+var GLOW={on:false,raf:0,src:null,stopT:null,buf:null,bufURL:null};
+function glowShow(){
+  if(GLOW.on)return;var c=audioCtx();if(!c)return;GLOW.on=true;
+  var an=c.createAnalyser();an.fftSize=1024;var bus=c.createGain();bus.gain.value=1;bus.connect(an);an.connect(c.destination);
+  var LEN=15,t0=c.currentTime;
+  if(V4.on&&v4Ready()){clearTimeout(V4.rudT);V4.rudT=null;V4.mute=true;V4.np.character("rudolph");V4.np.cue(V4.turn,"Smile",LEN*1000)}
+  ctx("(Rudolph is making his nose glow brighter and brighter right now, for about 15 seconds, ending in a big flash. Cheer him on briefly, then react to the flash. Keep it short.)");
+  function synthBuild(){/* built-in sounds: the chosen chime repeats faster and higher, with a rising shimmer under it */
+    var k=noseKind==="file"||noseKind==="off"?"glow":noseKind,at=0,gap=1.6;
+    while(at<LEN-.6){(function(at){setTimeout(function(){if(GLOW.on)(NOSE[k]||NOSE.glow)(c,bus)},at*1000)})(at);at+=gap;gap=Math.max(.32,gap*.84)}
+    tone(c,{f0:110,f1:880,glide:LEN,dur:LEN,vol:.05,type:"sawtooth",vib:5,vdepth:6,dest:bus});
+    tone(c,{f0:220,f1:1760,glide:LEN,dur:LEN,vol:.04,vib:6,vdepth:10,dest:bus});
+    tone(c,{f0:1320,f1:660,glide:1.2,dur:1.6,at:LEN-.2,vol:.25,type:"triangle",dest:bus});tone(c,{f0:2640,dur:1.2,at:LEN-.2,vol:.08,vib:9,vdepth:40,dest:bus})}
+  function playBuf(b){var s=c.createBufferSource();s.buffer=b;s.loop=b.duration<LEN-1;s.connect(bus);s.start();s.stop(c.currentTime+LEN+.4);GLOW.src=s}
+  if(noseKind==="file"&&noseURL){
+    (GLOW.bufURL===noseURL&&GLOW.buf?Promise.resolve(GLOW.buf):fetch(noseURL).then(function(r){return r.arrayBuffer()}).then(function(a){return new Promise(function(res,rej){c.decodeAudioData(a,res,rej)})}))
+      .then(function(b){GLOW.buf=b;GLOW.bufURL=noseURL;if(GLOW.on)playBuf(b)}).catch(synthBuild);
+  }else if(noseKind!=="off")synthBuild();
+  var data=new Float32Array(an.fftSize),avg=0,peak=.05,lastFlash=0;
+  function step(){
+    var el=c.currentTime-t0,q=Math.min(1,el/LEN);
+    an.getFloatTimeDomainData(data);var sum=0;for(var i=0;i<data.length;i+=2)sum+=data[i]*data[i];var rms=Math.sqrt(sum/(data.length/2));
+    peak=Math.max(peak*.998,rms);var lv=rms/peak;avg+=(lv-avg)*.04;
+    var build=q*q*(3-2*q),level=.12+1.05*build+.45*lv;
+    var flash=0;if(lv>.55&&lv>avg*1.6&&el-lastFlash>.28){flash=.4+.8*lv*build+.2;lastFlash=el}
+    if(V4.on&&v4Ready())V4.np.glow(level,flash);else if(flash)try{(ART.rudolph||svgRudolph)("blink")}catch(e){}
+    if(el<LEN){GLOW.raf=requestAnimationFrame(step);return}
+    if(V4.on&&v4Ready()){V4.np.glow(1.5,1.6);setTimeout(function(){V4.np.glow(0)},700)}else try{(ART.rudolph||svgRudolph)("nod")}catch(e){}
+    setTimeout(glowStop,1800);
+  }
+  GLOW.raf=requestAnimationFrame(step);
+}
+function glowStop(){if(!GLOW.on)return;GLOW.on=false;cancelAnimationFrame(GLOW.raf);try{GLOW.src&&GLOW.src.stop()}catch(e){}GLOW.src=null;
+  if(V4.on&&v4Ready()){V4.np.glow(0);V4.mute=false;if(status==="connected")V4.np.character(V4.back||"santa")}}
+/* the caller asks for it, or the agent tags it with <Rudolph>glow</Rudolph> */
+var GLOW_ASK=/\b(nose)\b[^.?!]{0,40}\b(glow|light|shine|bright|blink|flash)|\b(glow|light up|shine)\b[^.?!]{0,30}\bnose\b/i;
 function idb(){return new Promise(function(res,rej){var r=indexedDB.open("santa",1);r.onupgradeneeded=function(){r.result.createObjectStore("files")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function idbPut(k,v){return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction("files","readwrite");t.objectStore("files").put(v,k);t.oncomplete=res;t.onerror=function(){rej(t.error)}})})}
 function idbGet(k){return idb().then(function(d){return new Promise(function(res){var q=d.transaction("files").objectStore("files").get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})})}
@@ -780,9 +817,9 @@ function setDot(id,cls){$(id).className="dot "+cls}
    Untagged text is Santa. Audio tags like [chuckles] are performed, not shown. */
 var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa",rudolph:"rudolph",operator:"operator",jingle:"operator"};
 /* <Rudolph>nod</Rudolph> style tags are actions; any other words inside <Rudolph> are his (rare) spoken lines */
-var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
+var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no|glows?)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
 function fireRud(raw){var m;RUD_ACT.lastIndex=0;
-  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
+  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();if(/glow/.test(a)){glowShow();continue}rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
 function segments(raw){
   raw=(raw||"").replace(RUD_ACT," ");
   var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
@@ -825,7 +862,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.1";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.2";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -952,12 +989,12 @@ function v4Context(){
   var room=ROOMS[V4.room]||ROOMS[0];
   return " "+a.brief+" WHO IS WHERE: "+(SCENE[V4.room]||SCENE[0])+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking."+(V4.tier<2?" Do not use Spiked eggnog.":"");
 }
-function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=status!=="idle"?"You're on a call now, so this is locked. Hang up, then change it before the next call.":V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"Pick this before you start a call."}
+function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"You can change this any time, even during a call."}
 function syncV4(){
   $("v4Off").setAttribute("aria-pressed",String(!V4.on));$("v4On").setAttribute("aria-pressed",String(V4.on));$("v4Opts").hidden=!V4.on;
   $("roomSel").value=store.get("room","shuffle");var sn=store.get("snow","1")==="1";$("snowBtn").setAttribute("aria-pressed",String(sn));$("snowBtn").textContent=sn?"Snow on":"Snow off";
   $("ambSl").value=store.get("amb","75");$("powSl").value=store.get("pow","74");$("lenSel").value=store.get("len","600");
-  $("audSel").disabled=status!=="idle";syncAud();
+  $("audSel").disabled=false;syncAud();
 }
 V4.tier=v4Tier();
 
@@ -1078,7 +1115,7 @@ async function startCall(){
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
-    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
+    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
     onConnect:function(){status="connected";memStart();v4CallStart();startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
       if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
@@ -1092,7 +1129,7 @@ async function startCall(){
     onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
     onMessage:function(m){
       if(!m)return;
-      if(m.source==="user"){memNote("you",m.message);$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
+      if(m.source==="user"){memNote("you",m.message);if(GLOW_ASK.test(m.message||""))setTimeout(glowShow,1200);$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
       if(m.source==="ai"){
         memNote("cast",m.message);fireRud(m.message);
         if(textOnly){var s=segments(m.message||"");sayPhone(s);return}
@@ -1120,7 +1157,7 @@ async function startCall(){
     status="idle";conv=null;micUI();showOver(true);stopTimer("Call failed");setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
   }
 }
-async function hangUp(){var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
+async function hangUp(){glowStop();var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
   try{if(c)await c.endSession()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
   micUI();stopTimer("Call ended");showOver(true)}
 
@@ -1169,7 +1206,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14e";
+var BUILD="2026-12-14f";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
@@ -1238,16 +1275,18 @@ $("memWipe").addEventListener("click",function(){if(!confirm("Forget every calle
 $("v4Off").addEventListener("click",function(){setV4(false)});
 $("v4On").addEventListener("click",function(){setV4(true)});
 $("audSel").addEventListener("change",function(){
-  var t=parseInt(this.value,10);$("adultOk").hidden=true;if(status!=="idle"){syncAud();return}
+  var t=parseInt(this.value,10);$("adultOk").hidden=true;
   if(t>=2){V4.want=t;$("adultCode").hidden=t!==3;$("adultCode").value="";
     $("adultQ").textContent=t===3?"Adults Only X. Everyone on this call must be 18 or older. Enter the passcode.":"Is everyone on this call 18 or older and happy with adult humour?";
     $("adultYes").textContent=t===3?"Unlock":"Yes, all 18+";$("adultOk").hidden=false;if(t===3)setTimeout(function(){$("adultCode").focus()},50);return}
-  V4.tier=t;store.set("aud",String(t));syncAud();if(V4.np)V4.np.setup({tier:V4.tier});
+  V4.tier=t;store.set("aud",String(t));syncAud();if(V4.np)V4.np.setup({tier:V4.tier});audChanged();
 });
+/* switching mid-call: the cast hears about it at once */
+function audChanged(){if(status==="connected"){sendCtx();ctx("(The audience setting just changed. From now on follow the new AUDIENCE rule above, smoothly, without announcing a setting.)")}}
 $("adultNo").addEventListener("click",function(){$("adultOk").hidden=true;syncAud()});
 $("adultCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("adultYes").click()}});
-$("adultYes").addEventListener("click",function(){var t=V4.want,b=this;if(status!=="idle"||t<2)return;
-  function ok(){V4.tier=t;$("adultOk").hidden=true;syncAud();if(V4.np)V4.np.setup({tier:t})}
+$("adultYes").addEventListener("click",function(){var t=V4.want,b=this;if(t<2)return;
+  function ok(){V4.tier=t;$("adultOk").hidden=true;syncAud();if(V4.np)V4.np.setup({tier:t});audChanged()}
   if(t!==3){ok();return}
   b.disabled=true;checkCode($("adultCode").value).then(function(good){b.disabled=false;
     if(!good){$("adultQ").textContent="Wrong passcode. Adults Only X stays locked. Try again or cancel.";$("adultCode").value="";return}ok()});
@@ -1275,6 +1314,7 @@ function noseHint(){var f=noseKind==="file";$("noseFileLbl").hidden=!f;
 $("noseSel").value=noseKind;noseHint();
 $("noseSel").addEventListener("change",function(){noseKind=this.value;store.set("nose",noseKind);noseHint();if(noseKind!=="file"||noseURL)noseSound()});
 $("noseTest").addEventListener("click",function(){audioCtx();rudolph("blink")});
+$("glowTest").addEventListener("click",function(){audioCtx();$("sheet").hidden=true;if(V4.on&&v4Ready()){curtain(true);lobby(null);V4.np.resume()}glowShow();setTimeout(function(){if(status==="idle"&&V4.on){V4.np.character(from);lobby("pick")}},17500)});
 $("noseFile").addEventListener("change",function(){var f=this.files&&this.files[0];if(!f)return;
   if(f.size>3e6){$("noseHint").textContent="That file is too big. Pick one under 3 MB.";return}
   useNoseBlob(f);noseHint();noseSound();try{idbPut("nose",{blob:f,name:f.name})}catch(e){}});
