@@ -1304,13 +1304,13 @@ function onAlign(a){
   /* one piece of audio is one voice: keep its letters inside the part of the reply where it starts (spoken numbers run longer than written ones) */
   var c0=0,si0=whoAt(resp.segs,base);for(var j=0;j<si0;j++)c0+=resp.segs[j].n;
   if(si0>=0){var c1=c0+resp.segs[si0].n;if(k<=(c1-base)*1.3+8){marks=marks.map(function(m){return Math.min(m,c1)});resp.pos=Math.min(resp.pos,c1)}}
-  var t0=performance.now(),q=resp.tl;
+  var t0=isFinite(a.t0)?+a.t0:performance.now(),q=resp.tl; /* the app stamps a piece with the exact moment it starts to be heard */
   /* a new piece replaces the mouth-close of the piece before it */
   for(var z=q.length-1;z>=0;z--)if(q[z].close&&q[z].at>=t0)q.splice(z,1);
   chars.forEach(function(ch,i){q.push({at:t0+(st[i]||0),ch:ch,mark:marks[i]})});
   var end=(st[chars.length-1]||0)+(du[chars.length-1]||80);
   /* v5 rig: whole words with their real times, so the lips make each word's shapes */
-  if(V4.np&&V4.np.speech&&!V4.mute&&st.length)V4.np.speech(si0>=0?resp.segs[si0].who:"santa",chars,chars.map(function(_,i){return t0+(st[i]||0)}),t0+end,!!(conv&&conv.native));
+  if(V4.np&&V4.np.speech&&!V4.mute&&st.length)V4.np.speech(si0>=0?resp.segs[si0].who:"santa",chars,chars.map(function(_,i){return t0+(st[i]||0)}),t0+end,!!(conv&&conv.native&&!conv.realAlign));
   q.push({at:t0+end+60,close:true});q.sort(function(a,b){return a.at-b.at});tlRun();
 }
 
@@ -1462,7 +1462,8 @@ function sayPhone(segs){
   })})});
 }
 
-function isPreview(){var h=location.hostname;return !(h==="ryanfdunlop.github.io"||h==="localhost"||h==="127.0.0.1"||h==="")}
+function isPreview(){var h=location.hostname;if(window.SantaNative)return false; /* inside the app the call runs natively, wherever the page came from */
+  return !(h==="ryanfdunlop.github.io"||h==="localhost"||h==="127.0.0.1"||h==="")}
 function explain(err){
   var m=String((err&&(err.message||err.reason))||err||"").toLowerCase();
   if(/quota|limit|credit|minutes|payment|exceed/.test(m))return "Santa's line is out of call minutes for this month. Use the free phone voice version from the gear menu.";
@@ -1620,7 +1621,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-16-v8-1";
+var BUILD="2026-12-16-v8-2";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 

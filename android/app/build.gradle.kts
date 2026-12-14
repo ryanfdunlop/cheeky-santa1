@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+/* SANTA_BUNDLE=1 builds the side-by-side test app: its own id and name, with the page of this branch packed inside. */
+val bundled = System.getenv("SANTA_BUNDLE") == "1"
 android {
     namespace = "app.cheekysanta"
     compileSdk = 35
@@ -12,6 +14,10 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "1")
         ndk { abiFilters += listOf("arm64-v8a") }
+        if (bundled) applicationIdSuffix = ".v8"
+        resValue("string", "app_name", if (bundled) "Cheeky Santa V8" else "Cheeky Santa")
+        resValue("string", "test_name", if (bundled) "Santa Line Test V8" else "Santa Line Test")
+        buildConfigField("boolean", "BUNDLED", bundled.toString())
     }
     signingConfigs {
         /* A fixed sideload key so each new build installs over the last one. Not a Play Store key. */

@@ -1,0 +1,47 @@
+name: Android V8 test app
+# Builds "Cheeky Santa V8": a separate test app that installs beside the normal one and carries this branch's page inside it.
+on:
+  push:
+    branches: ["claude/project-thread-bztnsh"]
+    paths: ["android/**", "index.html", "northpole/**", ".github/workflows/android-v8.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-v8
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Pack this branch's page into the app
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp index.html android/app/src/main/assets/www/
+          cp -r northpole android/app/src/main/assets/www/
+      - name: Build the APK
+        env:
+          SANTA_BUNDLE: "1"
+        run: |
+          cd android
+          set -o pipefail
+          gradle --no-daemon --console=plain assembleDebug 2>&1 | tee ../full.log
+      - name: Publish the APK and the build log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "commit $GITHUB_SHA run $GITHUB_RUN_NUMBER"; grep -n -E "^e: |error:|FAILED|What went wrong|BUILD " -A6 full.log | head -n 300; echo ----; tail -n 60 full.log; } > build-v8.log || true
+          gh release view v8-test >/dev/null 2>&1 || gh release create v8-test --prerelease --target "$GITHUB_SHA" --title "Cheeky Santa V8 (test builds)" --notes "Test builds of the V8 animation work. Installs beside the normal Cheeky Santa app as Cheeky Santa V8. Not the live version."
+          gh release upload v8-test build-v8.log --clobber
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          if [ -f "$APK" ]; then cp "$APK" "cheeky-santa-v8-build-$GITHUB_RUN_NUMBER.apk"; gh release upload v8-test "cheeky-santa-v8-build-$GITHUB_RUN_NUMBER.apk" --clobber; fi

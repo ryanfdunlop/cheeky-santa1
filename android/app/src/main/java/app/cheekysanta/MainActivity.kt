@@ -29,8 +29,9 @@ import org.json.JSONObject
 /** The painted Santa page as the picture, with the call audio handled by Android (SantaCall). */
 class MainActivity : AppCompatActivity() {
     companion object {
-        const val HOME = "https://ryanfdunlop.github.io/cheeky-santa1/?app=1"
-        const val HOST = "ryanfdunlop.github.io"
+        /* A bundled build carries its own copy of the page (assets/www), so a test version can be tried without touching the live site. */
+        val HOST = if (BuildConfig.BUNDLED) "appassets.androidplatform.net" else "ryanfdunlop.github.io"
+        val HOME = if (BuildConfig.BUNDLED) "https://appassets.androidplatform.net/assets/www/index.html?app=1" else "https://ryanfdunlop.github.io/cheeky-santa1/?app=1"
     }
 
     private lateinit var web: WebView
@@ -44,7 +45,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
-        try { android.widget.Toast.makeText(this, "Cheeky Santa app, build " + packageManager.getPackageInfo(packageName, 0).versionName, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) {}
+        try { android.widget.Toast.makeText(this, (if (BuildConfig.BUNDLED) "Cheeky Santa V8 test, build " else "Cheeky Santa app, build ") + packageManager.getPackageInfo(packageName, 0).versionName, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) {}
         shim = assets.open("shim.js").bufferedReader().use { it.readText() }
         call = SantaCall(this) { name, o -> toPage(name, o) }
 
@@ -69,7 +70,11 @@ class MainActivity : AppCompatActivity() {
             /* The page never needs the browser microphone here: the app owns the mic. */
             override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
         }
+        val assetLoader = androidx.webkit.WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", androidx.webkit.WebViewAssetLoader.AssetsPathHandler(this)).build()
         web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? =
+                if (BuildConfig.BUNDLED) assetLoader.shouldInterceptRequest(request.url) else null
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
                 if (u.host == HOST) return false
@@ -110,6 +115,11 @@ class MainActivity : AppCompatActivity() {
     private fun toPage(name: String, o: JSONObject) {
         if (destroyed) return
         /* Loudness readings are frequent: never let them queue up behind a busy page, only the newest one matters. */
+        if (name == "pcm") {
+            /* timed loudness batches carry their own timestamps, so they are simply handed over in order */
+            web.evaluateJavascript("window.__santaEvent&&window.__santaEvent('pcm'," + o.toString() + ")", null)
+            return
+        }
         if (name == "level") {
             if (levelBusy) { latestLevel = o; return }
             levelBusy = true
@@ -153,6 +163,8 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun userActivity() { runOnUiThread { call.userActivity() } }
         @JavascriptInterface fun toolResult(id: String, result: String, isError: Boolean) { runOnUiThread { call.toolResult(id, result, isError) } }
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        /** The app's monotonic clock in milliseconds. The page reads it a few times to line its own clock up with it. */
+        @JavascriptInterface fun clock(): Double = call.clock()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }

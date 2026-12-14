@@ -5,6 +5,20 @@
   window.__santaShim = 1;
   var N = window.SantaNative, cur = null;
 
+  /* One clock. The app stamps sound with its own monotonic clock; the page animates on performance.now().
+     The page asks the app for its time a few times and keeps the answer with the shortest round trip. */
+  var clockOff = 0, clockRtt = 1e9, clockAt = -1e9;
+  function clockSync(force) {
+    if (!N.clock) return;
+    var now = performance.now(); if (!force && now - clockAt < 15000) return; clockAt = now;
+    if (force) clockRtt = 1e9;
+    for (var i = 0; i < 5; i++) { try { var a = performance.now(), n = Number(N.clock()), b = performance.now(); if (isFinite(n) && b - a < clockRtt) { clockRtt = b - a; clockOff = (a + b) / 2 - n } } catch (e) { return } }
+  }
+  function pageTime(nativeMs) { return Number(nativeMs) + clockOff }
+  /* loudness waiting for the moment it is heard: [time heard, level] */
+  var heardQ = [], routeNow = { route: "speaker", latency: 100, source: "default" }, real = null;
+  function sync() { return window.NorthPoleSync && window.NorthPoleSync.levels ? window.NorthPoleSync : null }
+
   function call(f, a) { if (typeof f === "function") { try { return f(a) } catch (e) { try { console.error("santa shim", e) } catch (x) {} } } }
   function fakeCtx() {
     return { context: { state: "running", sampleRate: 48000, get currentTime() { return performance.now() / 1000 },
@@ -32,10 +46,11 @@
       getInputByteFrequencyData: function () { return new Uint8Array(64) },
       changeInputDevice: function () { return Promise.resolve() },
       changeOutputDevice: function () { return Promise.resolve() },
-      input: fakeCtx(), output: fakeCtx(), native: true
+      input: fakeCtx(), output: fakeCtx(), native: true, realAlign: false
     };
-    resetSync(); spkSeen = false; rate = {}; t0 = performance.now(); trace = []; lastTick = 0;
-    if (tickT) clearInterval(tickT); tickT = setInterval(tick, 40);
+    resetSync(); spkSeen = false; rate = {}; t0 = performance.now(); trace = []; lastTick = 0; heardQ = []; real = null;
+    clockSync(true); tr("K", Math.round(clockRtt * 10) / 10);
+    if (tickT) clearInterval(tickT); tickT = setInterval(tick, 20);
     function finish(d) { if (s.done) return; if (tickT) { clearInterval(tickT); tickT = null } s.done = true; s.connected = false; if (cur === s) cur = null; call(opts.onStatusChange, { status: "disconnected" }); call(opts.onDisconnect, d || { reason: "user" }) }
     s.finish = finish; s.conv = conv; cur = s;
     call(opts.onConversationCreated, conv);
@@ -59,7 +74,7 @@
   var mode = "listening", gotStart = false, spkSeen = false, spkCount = 0, learned = false, pendingSpk = null, started = false, tickT = null, t0 = 0, trace = [];
   function tr(code, x) { if (trace.length < 420) trace.push(Math.round(performance.now() - t0) + code + (x == null ? "" : x)) }
   function short(t, n) { return String(t || "").replace(/\s+/g, " ").slice(0, n) }
-  function traceText() { var out = "APPDIAG v4 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
+  function traceText() { var out = "APPDIAG v5 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
   window.__santaTrace = traceText;
   function clean(t) { return String(t).replace(/\[[^\]]*\]/g, " ").replace(/<[^>]*>/g, " ").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim() }
   function parse(raw) {
@@ -76,7 +91,7 @@
     var old = segs; text = raw; segs = parse(raw);
     for (var i = 0; i < segs.length; i++) { segs[i].b = marks(segs[i].text); if (old[i] && old[i].step && old[i].who === segs[i].who) segs[i].step = old[i].step }
   }
-  function newReply() { text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; spkCount = 0; pendingSpk = null; started = false; learned = false }
+  function newReply() { text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; spkCount = 0; pendingSpk = null; started = false; learned = false; real = null; if (cur && cur.conv) cur.conv.realAlign = false }
   function resetSync() { newReply(); lastLoud = 0; quietFrom = 0; loudOn = false; gotStart = false; mode = "listening" }
   function give(s, str, step) {
     var chars = str.split(""), st = [], du = [], i;
@@ -113,9 +128,40 @@
     if (seg.text.length - end < 6) end = seg.text.length;
     give(s, seg.text.slice(fed, end), step); fed = end;
   }
+  /* a loudness reading whose moment has come: it is now what the caller hears */
+  function heard(s, lv, at) {
+    s.level = lv; s.levelAt = performance.now();
+    if (lv > 0.015) onLoud(s, at);
+    else if (loudOn && at - lastLoud > 100) { loudOn = false; quietFrom = lastLoud; tr("-") }
+  }
+  /* Real letter timings (if ElevenLabs sends them on this connection). Each piece is timed from its own start and the
+     pieces play back to back, so each starts where the one before ended. The first is pinned to the first sound heard. */
+  function realChunk(s, o) {
+    var a = o.alignment || {}; if (a.alignment) a = a.alignment;
+    var chars = a.chars, st = a.char_start_times_ms || a.charStartTimesMs, du = a.char_durations_ms || a.charDurationsMs;
+    if (o.shape) tr("AL", o.shape);
+    if (!chars || !st || !du || !chars.length || chars.length !== st.length || chars.length !== du.length) return;
+    var len = 0; for (var i = 0; i < chars.length; i++) len = Math.max(len, (Number(st[i]) || 0) + (Number(du[i]) || 0));
+    if (!real && started && fed > 0) { if (!s.lateAl) { s.lateAl = 1; tr("ALlate") } return } /* this reply is already being followed by ear */
+    if (!real) { real = { q: [], base: null, end: 0, n: 0 }; s.conv.realAlign = true; tr("ALon") }
+    real.q.push({ a: { chars: chars, char_start_times_ms: st, char_durations_ms: du }, at: real.end, len: len }); real.end += len; real.n++;
+  }
+  function realPump(s, now) {
+    if (!real || real.base == null) return;
+    /* hand a piece to the page a moment before it is heard, with its exact start time */
+    while (real.q.length && real.base + real.q[0].at <= now + 120) {
+      var c = real.q.shift(); c.a.t0 = real.base + c.at;
+      call(s.opts.onAudioAlignmentPlayback, { alignment: c.a }); call(s.opts.onAudioAlignment, { alignment: c.a });
+    }
+  }
   function tick() {
     var s = cur; if (!s || s.done) return;
     var now = performance.now(), dt = Math.min(120, now - (lastTick || now)); lastTick = now;
+    clockSync(false);
+    /* release the loudness readings that are being heard now */
+    var k = 0; while (k < heardQ.length && heardQ[k][0] <= now) { heard(s, heardQ[k][1], heardQ[k][0]); k++ }
+    if (k) heardQ.splice(0, k);
+    if (real) { realPump(s, now); if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); call(s.opts.onModeChange, { mode: "listening" }) } return }
     var loud = now - lastLoud < 110;
     if (loudOn && now - lastLoud > 130) { loudOn = false; quietFrom = lastLoud; tr("-") }
     if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); if (started && segIdx === segs.length - 1 && !learned) { learned = true; learn(segs[segIdx]) } call(s.opts.onModeChange, { mode: "listening" }) }
@@ -134,6 +180,7 @@
     lastLoud = now;
     if (!wasQuiet) return;
     if (mode !== "speaking") { mode = "speaking"; tr("Ms"); call(s.opts.onModeChange, { mode: "speaking" }) }
+    if (real) { if (real.base == null) { real.base = now; tr("ALb") } return }
     if (!started) { started = true; voiced = 0; fed = 0; segIdx = 0; feed(s); return }
     var seg = segs[segIdx], more = segIdx + 1 < segs.length;
     if (!seg) return;
@@ -176,13 +223,23 @@
         tr("V", (VOICES[o.voice_id] || String(o.voice_id || "?")).slice(0, 4));
         /* the first announcement of a reply is its first voice; each later one is a change of voice */
         break;
-      case "interruption": tr("I"); newReply(); gotStart = false; call(opts.onInterruption, {}); break;
-      case "alignment": break;
+      case "interruption": tr("I"); newReply(); gotStart = false; heardQ = []; call(opts.onInterruption, {}); break;
+      case "alignment": realChunk(s, o); break;
+      case "route":
+        routeNow = o; tr("RT", String(o.route || "?").slice(0, 3) + (o.latency || 0) + String(o.source || "?").charAt(0));
+        var sy0 = sync(); if (sy0 && sy0.route) sy0.route(o.route, o.latency);
+        break;
+      case "pcm":
+        /* a batch of loudness readings, stamped by the app. Time heard = time written to the output + the output's delay. */
+        var l = o.l || [], d = Number(o.d) || 10, base = pageTime(o.t) + (Number(o.lat) || 0), nowP = performance.now();
+        if (base > nowP + 1500 || base < nowP - 1500) { clockSync(true); base = pageTime(o.t) + (Number(o.lat) || 0) } /* the clocks slipped (phone slept): line them up again */
+        for (var li = 0; li < l.length; li++) heardQ.push([base + li * d, Number(l[li]) || 0]);
+        if (heardQ.length > 400) heardQ.splice(0, heardQ.length - 400);
+        var sy = sync(); if (sy) { sy.levels(base, d, l); if (sy.route && !sy._rt) { sy._rt = 1; sy.route(routeNow.route, routeNow.latency) } }
+        break;
       case "level":
-        var nowL = performance.now();
-        s.level = Number(o.level) || 0; s.levelAt = nowL;
-        if (s.level > 0.015) onLoud(s, nowL);
-        else if (loudOn && nowL - lastLoud > 100) { loudOn = false; quietFrom = lastLoud; tr("-") }
+        /* coarse fallback readings (no raw sound): treated as heard after the output's delay */
+        heardQ.push([(o.t ? pageTime(o.t) : performance.now()) + (routeNow.latency || 0), Number(o.level) || 0]);
         break;
       case "tool":
         tr("T", o.name);
