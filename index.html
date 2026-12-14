@@ -836,11 +836,11 @@ function capStart(who,text){
   CAP.t=setTimeout(function(){capReveal(1e9)},1800); /* no timings arrived: show the line anyway */
 }
 function capReveal(k){
-  var t=CAP.text,c=0,i=0;for(;i<t.length&&c<k;i++){if(!/\s/.test(t.charAt(i)))c++}
+  var t=CAP.text,c=0,i=0;for(;i<t.length&&c<k;i++){if(/[a-z0-9]/i.test(t.charAt(i)))c++}
   while(i<t.length&&!/\s/.test(t.charAt(i)))i++;
   if(k<1e9){clearTimeout(CAP.t);CAP.t=setTimeout(function(){capReveal(1e9)},2500)}else clearTimeout(CAP.t);
   if(i<=CAP.shown)return;CAP.shown=i;$("capText").textContent=t.slice(0,i);var cb=$("capBody");cb.scrollTop=cb.scrollHeight}
-function capSaid(){var si=whoAt(resp.segs,resp.said);if(si<0||si!==resp.seg)return;var c=0;for(var j=0;j<si;j++)c+=resp.segs[j].n;capReveal(resp.said-c)}
+function capSaid(){var si=whoAt(resp.segs,Math.max(0,resp.said-1));if(si<0||si!==resp.seg)return;var c=0;for(var j=0;j<si;j++)c+=resp.segs[j].n;capReveal(resp.said-c)}
 function setDot(id,cls){$(id).className="dot "+cls}
 
 /* ---------- reading the agent's lines ----------
@@ -855,7 +855,7 @@ function segments(raw){
   raw=(raw||"").replace(RUD_ACT," ");
   var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
   function push(who,t){t=t.replace(/\[[^\]]*\]/g," ").replace(/<[^>]*>/g," ").replace(/\s*[\u2014\u2013]\s*/g,", ").replace(/\s+/g," ").trim();
-    if(!t)return;var n=t.replace(/\s/g,"").length;
+    if(!t)return;var n=t.replace(/[^a-z0-9]/gi,"").length;
     if(out.length&&out[out.length-1].who===who){var o=out[out.length-1];o.text+=" "+t;o.n+=n}else out.push({who:who,text:t,n:n})}
   while((m=re.exec(raw))){push("santa",raw.slice(last,m.index));push(TAGS[m[1].toLowerCase()]||"santa",m[2]);last=re.lastIndex}
   push("santa",raw.slice(last));
@@ -920,22 +920,20 @@ setInterval(function(){var c=$("v4Canvas"),b=$("v4Back");if(!c||!b||!V4.on||c.st
 function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas"),bk=$("v4Back");if(c)c.style.display=V4.on?"":"none";if(bk)bk.style.display=V4.on?"":"none";fitV4();
   if(V4.np){if(V4.on&&$("curtain").classList.contains("open"))V4.np.resume();else V4.np.pause()}}
 function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
-/* Calm cuts: the picture stays on one face for a couple of seconds at least, and a quick line from someone
-   off screen (before the one on screen carries on) is heard from the side instead of cutting there and back. */
-var HOLD_MS=2400,ASIDE_N=60;
-V4.speaker=function(who,n,next){
+/* The picture always shows whoever is speaking: it cuts the moment a new voice starts. Reactions never cut away,
+   and Rudolph's nods wait for a pause in the talking. */
+V4.speaker=function(who){
   if(!v4Ready()||!who||who==="none")return;
   var np=V4.np,cur=np.options().character;
-  if(V4.rudT&&who!=="rudolph"){V4.back=who;return} /* Rudolph is mid nod: let it finish, then go back to the speaker */
-  clearTimeout(V4.swT);V4.swT=null;
-  if(who===cur){V4.mute=false;if(who!=="rudolph")V4.back=who;return}
-  if(V4.swAt&&n&&n<ASIDE_N&&next===cur){V4.mute=true;return}
-  function go(){V4.swT=null;if(!v4Ready()||status!=="connected")return;V4.mute=false;if(who!=="rudolph")V4.back=who;V4.swAt=Date.now();np.character(who)}
-  var wait=V4.swAt?HOLD_MS-(Date.now()-V4.swAt):0;
-  if(wait>0){V4.mute=true;V4.swT=setTimeout(go,wait)}else go();
+  if(who!=="rudolph")V4.back=who;
+  if(V4.rudT){clearTimeout(V4.rudT);V4.rudT=null} /* someone started talking: the nod shot ends now */
+  V4.mute=false;
+  if(who!==cur)np.character(who);
 };
 V4.rudolph=function(a){
   if(!v4Ready())return;
+  if(V4.heard&&V4.quiet<320&&V4.np.options().character!=="rudolph"){V4.rudQ={a:a,at:Date.now()};return} /* wait for a pause */
+  V4.rudQ=null;
   var np=V4.np;if(np.options().character!=="rudolph")V4.mute=true;np.character("rudolph");
   np.cue(V4.turn,a==="nod"?"Yes":a==="shake"?"No":"Shy",1800);
   clearTimeout(V4.rudT);V4.rudT=setTimeout(function(){V4.rudT=null;V4.mute=false;np.character(V4.back||"santa")},2000);
@@ -956,6 +954,7 @@ function v4Poll(){
       V4.quiet=0;V4.np.level(V4.turn,lvl);
     }else{V4.quiet+=40;if(V4.heard)V4.np.level(V4.turn,0)}
     if(V4.pending&&V4.quiet>=320)v4RunSnack();
+    if(V4.rudQ&&V4.quiet>=320){var q=V4.rudQ;V4.rudQ=null;if(Date.now()-q.at<6000)V4.rudolph(q.a)}
   },40);
 }
 function v4NewTurn(){V4.turn++;V4.heard=false}
@@ -976,16 +975,16 @@ function v4RunSnack(){
     if(!ok)V4.np.character(V4.back||"santa");
   },280);
 }
-function v4Interrupt(){V4.pending=null;clearTimeout(V4.swT);V4.swT=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
+function v4Interrupt(){V4.pending=null;V4.rudQ=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
 function v4CallStart(){
   if(!v4Ready())return;
-  V4.gags=[];V4.turn++;V4.heard=false;V4.mute=false;clearTimeout(V4.swT);V4.swT=null;V4.swAt=Date.now();
+  V4.gags=[];V4.turn++;V4.heard=false;V4.mute=false;V4.rudQ=null;
   var o=v4Settings();o.fps=30;o.character=from;V4.np.setup(o);V4.back=from==="operator"?"santa":from;
   v4Poll();
 }
 function v4CallEnd(){
   try{memSave()}catch(e){}
-  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.swT);V4.swT=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
+  clearInterval(V4.poll);V4.poll=null;V4.pending=null;V4.rudQ=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
   /* clear adult session state: back to the stored (never adult) audience */
   V4.tier=v4Tier();syncAud();
   if(!V4.np)return;
@@ -1047,21 +1046,29 @@ function silentMic(on){try{var md=navigator.mediaDevices;if(!md)return false;if(
 var micMode=store.get("mic2","open"),micLive=false;
 var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
-function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
+function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.pos=0;resp.seg=-1}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
-function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){if(textOnly)caption(s.who,s.text);else{capStart(s.who,s.text);capSaid()}V4.speaker(s.who,s.n,(resp.segs[i+1]||{}).who);snd("speaker",s.who)}}
-function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){if(textOnly)caption(s.who,s.text);else{capStart(s.who,s.text);capSaid()}V4.speaker(s.who);snd("speaker",s.who)}}
+function curWho(){var i=whoAt(resp.segs,Math.max(0,resp.said-1));return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
   if(!a||!a.chars)return;
   var chars=a.chars,st=a.char_start_times_ms||a.charStartTimesMs||[],du=a.char_durations_ms||a.charDurationsMs||[];
+  /* find where this piece of audio sits in the reply text, so the face and captions re-sync on every piece */
+  var norm=function(t){return String(t).toLowerCase().replace(/[^a-z0-9]/g,"")};
+  var full=norm(resp.segs.map(function(x){return x.text}).join("")),piece=norm(chars.join("")),base=resp.pos||0;
+  if(piece.length>=4&&full){var at=full.indexOf(piece.slice(0,12),Math.max(0,base-6));if(at<0)at=full.indexOf(piece.slice(0,12));if(at>=0)base=at}
+  var k=0,al=chars.map(function(ch){return /[a-z0-9]/i.test(ch)}),lastAl=al.lastIndexOf(true),marks=chars.map(function(ch,i){if(al[i]){k++;return base+k}return base+k+(i<lastAl?1:0)});resp.pos=base+k;
+  /* one piece of audio is one voice: keep its letters inside the part of the reply where it starts (spoken numbers run longer than written ones) */
+  var c0=0,si0=whoAt(resp.segs,base);for(var j=0;j<si0;j++)c0+=resp.segs[j].n;
+  if(si0>=0){var c1=c0+resp.segs[si0].n;if(k<=(c1-base)*1.3+8){marks=marks.map(function(m){return Math.min(m,c1)});resp.pos=Math.min(resp.pos,c1)}}
   chars.forEach(function(ch,i){
     resp.timers.push(setTimeout(function(){
-      if(!/\s/.test(ch))resp.said++;
+      resp.said=marks[i];
       var who=curWho();
       Object.keys(CH).forEach(function(k){if(k!==who)setMouth(k,0)});
       setMouth(who,viseme(ch));wiggle(who);v4Char(ch);
-      var si=whoAt(resp.segs,resp.said);if(si>=0)showSeg(si);capSaid();
+      var si=whoAt(resp.segs,Math.max(0,resp.said-1));if(si>=0)showSeg(si);capSaid();
     },st[i]||0));
   });
   var end=(st[chars.length-1]||0)+(du[chars.length-1]||80);
@@ -1253,7 +1260,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14s";
+var BUILD="2026-12-14t";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
