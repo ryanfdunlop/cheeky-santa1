@@ -512,6 +512,7 @@ body.appwrap .sheet{top:22px;bottom:28px}
     </div>
     <div><h3 id="rigLbl">New cast animation (test)</h3>
       <div class="row"><button type="button" class="wide" id="rigBtn" aria-pressed="false">New animation off</button></div>
+      <p class="hint" id="rigState" aria-live="polite"></p>
       <p class="hint">Studio 7.3: springy faces, real blinks and lips shaped to each word, for Santa, Mrs. Claus, Rusty and Rudolph.</p>
     </div>
     <div class="v4box xtra"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
@@ -1021,7 +1022,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.53";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.54";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -1545,7 +1546,7 @@ async function startCall(){
     status="idle";conv=null;micUI();showOver(true);stopTimer(pv?"Preview only, no live calls":"Call failed");setDot("dLine","bad");$("tLine").textContent=pv?"preview copy, calls are off":"did not connect";caption("none",why);
   }
 }
-async function hangUp(){setTimeout(function(){buildCheck(true)},2500);glowStop();var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
+async function hangUp(){try{if(conv&&status==="connected")conv.sendContextualUpdate("(Technical note for the engineers, never mention it.) "+rigDiag())}catch(e){}setTimeout(function(){buildCheck(true)},2500);glowStop();var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
   try{if(c)await c.endSession()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
   micUI();stopTimer("Call ended");showOver(true)}
 
@@ -1614,7 +1615,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-15-eve-18";
+var BUILD="2026-12-15-rig-9";
 /* checked when the page opens, when it comes back to the front, once a minute while nobody is on a call, and after each call: an app that stays open would otherwise keep yesterday's page */
 function buildCheck(after){if(SAFE||status!=="idle")return;try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"&&!LOB.ringT&&(after===true||LOB.step==="door")&&$("sheet").hidden){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}}
@@ -1732,8 +1733,19 @@ function checkCode(c,t){
 ROOMS.forEach(function(r,i){var o=document.createElement("option");o.value=String(i);o.textContent=r;$("roomSel").appendChild(o)});
 $("roomSel").addEventListener("change",function(){store.set("room",this.value);if(status==="idle"){pickRoom();if(V4.np)V4.np.setup({location:V4.room})}else caption("none","The new room starts on the next call.")});
 (function(){var rq=/[?&]rig=([01])/.exec(location.search);if(rq)store.set("rig",rq[1])})();
+function rigLine(){var el=$("rigState");if(!el)return;var on=store.get("rig","0")==="1",s=V4.np&&V4.np.rigState?V4.np.rigState():null,t;
+  if(!on)t="";
+  else if(!s)t="Status: starts with the next call.";
+  else if(s.err)t="Status: NOT running on this device ("+s.err+"). You are seeing the old animation.";
+  else if(!s.ready)t="Status: loading.";
+  else if(s.lost)t="Status: stopped (graphics were lost). You are seeing the old animation.";
+  else t="Status: running. New frames "+s.rigFrames+", old frames "+s.classicFrames+", lips by letters "+s.timed+", by ear "+s.byEar+", "+s.fps+" fps, "+s.paintMs+" ms.";
+  el.textContent=t?t+" Page "+BUILD+".":""}
+function rigDiag(){var s=V4.np&&V4.np.rigState?V4.np.rigState():null;if(!s)return "RIGDIAG v1 none build="+BUILD;
+  return "RIGDIAG v1 build="+BUILD+" want="+(s.want?1:0)+" ready="+(s.ready?1:0)+" lost="+(s.lost?1:0)+" err="+(s.err||"-")+" rig="+s.rigFrames+" classic="+s.classicFrames+" timed="+s.timed+" ear="+s.byEar+" fps="+s.fps+" ms="+s.paintMs+" follow="+(s.follow||"-")}
+setInterval(function(){var sh=$("rigState");if(sh&&sh.offsetParent)rigLine()},1000);
 function syncRig(){var on=store.get("rig","0")==="1";$("rigBtn").setAttribute("aria-pressed",String(on));$("rigBtn").textContent=on?"New animation on":"New animation off"}
-$("rigBtn").addEventListener("click",function(){var on=store.get("rig","0")!=="1";store.set("rig",on?"1":"0");syncRig();if(V4.np)V4.np.setup({rig:on})});syncRig();
+$("rigBtn").addEventListener("click",function(){var on=store.get("rig","0")!=="1";store.set("rig",on?"1":"0");syncRig();if(V4.np)V4.np.setup({rig:on});rigLine()});syncRig();
 $("snowBtn").addEventListener("click",function(){var on=store.get("snow","1")!=="1";store.set("snow",on?"1":"0");syncV4();if(V4.np)V4.np.setup({snow:on})});
 $("ambSl").addEventListener("input",function(){store.set("amb",this.value);if(V4.np)V4.np.setup({ambience:this.value/100})});
 $("powSl").addEventListener("input",function(){store.set("pow",this.value);if(V4.np)V4.np.setup({intensity:this.value/100})});
