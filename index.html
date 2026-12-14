@@ -357,6 +357,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </div>
       <p class="hint">You can change this in the middle of a call. Santa notices.</p>
     </div>
+    <div><h3><label for="noseSel">Rudolph's nose sound</label></h3>
+      <div class="row">
+        <select id="noseSel" class="field sel">
+          <option value="glow">Glow (bwiiing)</option>
+          <option value="bwong">Wobbly bwong</option>
+          <option value="twinkle">Twinkle</option>
+          <option value="file">My own sound file</option>
+          <option value="off">Off</option>
+        </select>
+        <button type="button" class="sq" id="noseTest">Test</button>
+      </div>
+      <label class="wide filebtn" id="noseFileLbl" hidden>Choose a sound from this phone
+        <input type="file" id="noseFile" accept="audio/*">
+      </label>
+      <p class="hint" id="noseHint">Plays when his nose lights up.</p>
+    </div>
     <h3>Line check</h3>
     <ul class="diag">
       <li><span class="dot" id="dLine"></span><b>North Pole line:</b> <span id="tLine">not connected yet</span></li>
@@ -382,6 +398,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <style>
 .hint{margin:6px 0 0;font-size:13px;opacity:.85}
 .wide.link{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800;text-align:center;padding:6px}
+.sel{flex:1 1 auto;min-width:0;height:48px;border-radius:10px;background:#fff;color:var(--ink);font:800 15px var(--font-body);padding:0 8px}
+.filebtn{display:flex;align-items:center;justify-content:center;margin-top:8px;font-weight:800;cursor:pointer}
+.filebtn[hidden]{display:none}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
 .adv{font-size:14px}.adv summary{cursor:pointer;min-height:32px}
 .adv input{width:100%;font:16px var(--font-body);padding:8px;border:3px solid var(--ink);border-radius:8px;margin-top:4px}
 </style>
@@ -471,8 +491,32 @@ function svgRudolph(act){
 var ART=window.SantaArt||{};
 function setMouth(w,i){try{(ART.mouth||svgMouth)(w,i)}catch(e){}}
 function wiggle(w){try{(ART.wiggle||svgWiggle)(w)}catch(e){}}
-function rudolph(a){try{(ART.rudolph||svgRudolph)(a)}catch(e){}}
+function rudolph(a){try{noseSound()}catch(e){}try{(ART.rudolph||svgRudolph)(a)}catch(e){}}
 function restAll(){try{(ART.rest||svgRest)()}catch(e){}}
+
+/* ---------- Rudolph's nose sound: three original synth sounds, or a file the user picks (kept on this device only) ---------- */
+var actx=null,noseKind=store.get("nose","glow"),noseURL=null;
+function audioCtx(){if(!actx){var A=window.AudioContext||window.webkitAudioContext;if(A)actx=new A()}if(actx&&actx.state==="suspended")actx.resume();return actx}
+function tone(c,o){var t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.createGain();osc.type=o.type||"sine";
+  osc.frequency.setValueAtTime(o.f0,t);osc.frequency.exponentialRampToValueAtTime(o.f1||o.f0,t+(o.glide||o.dur));
+  if(o.vib){var l=c.createOscillator(),lg=c.createGain();l.frequency.value=o.vib;lg.gain.value=o.vdepth||12;l.connect(lg);lg.connect(osc.frequency);l.start(t);l.stop(t+o.dur)}
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(o.vol||.25,t+(o.atk||.02));g.gain.exponentialRampToValueAtTime(0.0001,t+o.dur);
+  osc.connect(g);g.connect(c.destination);osc.start(t);osc.stop(t+o.dur+.05)}
+var NOSE={
+  glow:function(c){tone(c,{f0:330,f1:990,glide:.32,dur:.9,vib:7,vdepth:18,vol:.22});tone(c,{f0:660,f1:1980,glide:.32,dur:.7,vib:7,vdepth:30,vol:.07,type:"triangle"});tone(c,{f0:2640,dur:.5,at:.3,vol:.03,vib:9,vdepth:40})},
+  bwong:function(c){tone(c,{f0:520,f1:260,glide:.5,dur:.75,vib:9,vdepth:25,vol:.22,type:"triangle"});tone(c,{f0:1040,f1:520,glide:.5,dur:.5,vol:.06})},
+  twinkle:function(c){[1320,1760,2093,2637].forEach(function(f,i){tone(c,{f0:f,dur:.35,at:i*.07,vol:.12})})}
+};
+function noseSound(){
+  if(noseKind==="off")return;
+  if(noseKind==="file"&&noseURL){var a=new Audio(noseURL);a.volume=.8;a.play().catch(function(){});return}
+  var c=audioCtx();if(c)(NOSE[noseKind]||NOSE.glow)(c);
+}
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open("santa",1);r.onupgradeneeded=function(){r.result.createObjectStore("files")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function idbPut(k,v){return idb().then(function(d){return new Promise(function(res,rej){var t=d.transaction("files","readwrite");t.objectStore("files").put(v,k);t.oncomplete=res;t.onerror=function(){rej(t.error)}})})}
+function idbGet(k){return idb().then(function(d){return new Promise(function(res){var q=d.transaction("files").objectStore("files").get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(null)}})})}
+function useNoseBlob(b){if(noseURL)URL.revokeObjectURL(noseURL);noseURL=b?URL.createObjectURL(b):null}
+try{idbGet("nose").then(function(r){if(r&&r.blob){useNoseBlob(r.blob);noseHint()}})}catch(e){}
 
 /* ---------- caption ---------- */
 function caption(who,text){var w=$("capWho");w.dataset.who=who;
@@ -628,7 +672,7 @@ $("nameAns").addEventListener("input",function(){nameBox.value=this.value;nameCh
 $("nameAns").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();this.blur()}});
 showName();
 
-$("callBtn").addEventListener("click",startCall);
+$("callBtn").addEventListener("click",function(){audioCtx();startCall()});
 $("micBtn").addEventListener("click",function(){
   if(status!=="connected"){startCall();return}
   if(textOnly)return;
@@ -649,6 +693,14 @@ $("gearBtn").addEventListener("click",function(){syncSheet();$("sheet").hidden=f
 $("closeSheet").addEventListener("click",function(){$("sheet").hidden=true});
 $("sheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true});
 ["mTap","mOpen"].forEach(function(id){$(id).addEventListener("click",function(){micMode=this.dataset.m;store.set("mic",micMode);syncSheet();if(status==="connected")setMic(micMode==="open")})});
+function noseHint(){var f=noseKind==="file";$("noseFileLbl").hidden=!f;
+  $("noseHint").textContent=f?(noseURL?"Using your sound file. It stays on this phone only.":"Pick a short sound file. It stays on this phone only."):"Plays when his nose lights up."}
+$("noseSel").value=noseKind;noseHint();
+$("noseSel").addEventListener("change",function(){noseKind=this.value;store.set("nose",noseKind);noseHint();if(noseKind!=="file"||noseURL)noseSound()});
+$("noseTest").addEventListener("click",function(){audioCtx();rudolph("blink")});
+$("noseFile").addEventListener("change",function(){var f=this.files&&this.files[0];if(!f)return;
+  if(f.size>3e6){$("noseHint").textContent="That file is too big. Pick one under 3 MB.";return}
+  useNoseBlob(f);noseHint();noseSound();try{idbPut("nose",{blob:f,name:f.name})}catch(e){}});
 $("agentBox").addEventListener("change",function(){var v=this.value.trim();store.set("agent",v===DEFAULT_AGENT?"":v)});
 $("endBtn").addEventListener("click",function(){if(status!=="idle")hangUp()});
 function openKeys(on){$("typeRow").hidden=!on;$("keyBtn").setAttribute("aria-pressed",String(on));if(on&&status==="connected")setTimeout(function(){$("msgBox").focus()},50)}
