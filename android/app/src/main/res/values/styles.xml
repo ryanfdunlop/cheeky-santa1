@@ -1,0 +1,8 @@
+<resources>
+    <style name="SantaTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#0E2A20</item>
+        <item name="android:statusBarColor">#0E2A20</item>
+        <item name="android:navigationBarColor">#0E2A20</item>
+        <item name="colorAccent">#D8B25A</item>
+    </style>
+</resources>

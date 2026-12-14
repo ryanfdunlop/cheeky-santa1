@@ -1,0 +1,39 @@
+name: Android app
+on:
+  push:
+    branches: ["claude/project-thread-fcw2ze", "main"]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-app
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build the APK
+        run: |
+          cd android
+          set -o pipefail
+          gradle --no-daemon --console=plain assembleDebug 2>&1 | tee ../full.log
+      - name: Publish the APK and the build log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "commit $GITHUB_SHA run $GITHUB_RUN_NUMBER"; grep -n -E "^e: |error:|FAILED|What went wrong|BUILD " -A6 full.log | head -n 300; echo ----; tail -n 60 full.log; } > build.log || true
+          gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "Cheeky Santa Android app (test builds)" --notes "Newest test build of the Cheeky Santa Android app. Download cheeky-santa.apk on the phone and tap it to install."
+          gh release upload app-test build.log --clobber
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          if [ -f "$APK" ]; then cp "$APK" cheeky-santa.apk; gh release upload app-test cheeky-santa.apk --clobber; fi
