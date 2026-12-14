@@ -6,13 +6,13 @@
 <title>Cheeky Santa live call</title>
 <meta name="claude:search" content="A live call with a cheeky paper cut-out Santa in his North Pole family room. Tap to talk or type, and Santa answers out loud in a real character voice with a flapping mouth, joined by kind Mrs. Claus, a grumpy elf called Rusty and a silent Rudolph in the window. Has a name box and a mild, saucy, savage cheekiness dial. A portrait phone page in a construction paper animation style, also known as a Santa chat or Santa video call.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@600;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&family=Great+Vibes&display=swap" rel="stylesheet">
 <style>
 /* Layout idea: one portrait screen. Paper stage on top, caption strip, then thumb controls with the biggest button at the bottom. */
 :root{
   color-scheme: dark;
-  --night:#16222e;      /* page and control tray */
-  --tray:#22374a;
+  --night:#0c231c;      /* page and control tray: deep evergreen */
+  --tray:#163a2e;
   --cream:#f6ecd4;      /* paper strips and inputs */
   --ink:#1c1511;
   --red:#cf3b30;
@@ -20,6 +20,10 @@
   --gold:#f2b632;
   --font-display:"Chewy","Comic Sans MS","Trebuchet MS",sans-serif;
   --font-body:"Nunito","Segoe UI",Roboto,Arial,sans-serif;
+  --serif:"Playfair Display",Georgia,"Times New Roman",serif;
+  --script:"Great Vibes","Snell Roundhand","Brush Script MT",cursive;
+  --foil:linear-gradient(160deg,#fff2c2 0%,#f1cf74 18%,#b8862b 38%,#f7dc8a 52%,#a8741f 70%,#e9c262 86%,#fff0b8 100%);
+  --foil-edge:#7a5516;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -122,7 +126,7 @@ input[type=text]::placeholder{color:#8b7b68;font-weight:600}
 @keyframes pulse{50%{filter:brightness(1.25)}}
 button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.sheet{position:absolute;inset:0;background:rgba(8,13,18,.82);display:flex;align-items:flex-end;z-index:5}
+.sheet{position:fixed;inset:0;background:rgba(6,18,14,.82);display:flex;align-items:flex-end;z-index:60}
 .sheet[hidden]{display:none}
 .sheetin{width:100%;max-width:520px;margin:0 auto;background:var(--cream);color:var(--ink);border-top:4px solid var(--ink);
   border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:90%;overflow:auto}
@@ -172,6 +176,52 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </style>
 </head>
 <body>
+<div class="lobby" id="lobby">
+  <section class="scr door" data-step="door">
+    <div class="drape left"></div><div class="drape right"></div><div class="glow"></div><div class="val"></div>
+    <div class="mid">
+      <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff2c2"/><stop offset=".4" stop-color="#d9a640"/><stop offset=".6" stop-color="#f7dc8a"/><stop offset="1" stop-color="#a8741f"/></linearGradient></defs><path fill="url(#gf)" d="M12 1.5l2.9 6.6 7.1.7-5.4 4.8 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 8.8l7.1-.7z"/></svg>
+      <h1 class="foil">The North Pole</h1>
+      <p class="sub">Christmas calls from Santa and friends</p>
+      <button type="button" class="goldbtn" id="enterBtn">Enter</button>
+    </div>
+  </section>
+  <section class="scr room" data-step="name" hidden>
+    <div class="top"><span class="sc">North Pole &middot; Calls</span><span></span></div>
+    <div class="namebox">
+      <h2 class="foil">Who's calling?</h2>
+      <p class="lead">So Santa knows who he's talking to.</p>
+      <input id="lobbyName" type="text" maxlength="24" placeholder="Your first name" autocomplete="off" enterkeyhint="go">
+      <button type="button" class="goldbtn" id="nameGo">Continue</button>
+    </div>
+  </section>
+  <section class="scr room" data-step="pick" hidden>
+    <div class="top"><span class="sc">North Pole &middot; Calls</span><button type="button" class="gear" id="lobbyGear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+    <h2 class="foil" id="pickHi">Who should call you?</h2>
+    <p class="lead">Tap someone and they'll ring you.</p>
+    <div class="cards">
+      <button type="button" class="card" data-c="santa"><img src="northpole/cards/santa.webp" alt=""><span class="plate"><b>Santa</b><span>Jolly old elf</span></span></button>
+      <button type="button" class="card" data-c="mrs"><img src="northpole/cards/mrs.webp" alt=""><span class="plate"><b>Mrs. Claus</b><span>Fresh cookies</span></span></button>
+      <button type="button" class="card" data-c="rusty"><img src="northpole/cards/rusty.webp" alt=""><span class="plate"><b>Rusty</b><span>Grumpy elf</span></span></button>
+      <button type="button" class="card" data-c="rudolph"><img src="northpole/cards/rudolph.webp" alt=""><span class="plate"><b>Rudolph</b><span>A little shy</span></span></button>
+    </div>
+    <button type="button" class="pill opbtn" id="opBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span class="t">Call the North Pole<small>Twinkle the operator puts you through</small></span></button>
+    <div class="pickfoot"><span id="pickMe"></span><button type="button" class="textlink" id="notMe">Change name</button></div>
+  </section>
+  <section class="scr ring" data-step="ring" hidden>
+    <div class="bg" id="ringBg"></div><div class="bg2"></div>
+    <div class="mid">
+      <span class="sc">Incoming call</span>
+      <div class="face"><i></i><i></i><img id="ringImg" alt=""></div>
+      <p class="rwho" id="ringWho">Santa Claus</p>
+      <p class="where">North Pole</p>
+    </div>
+    <div class="acts">
+      <button type="button" class="act no" id="declineBtn"><span class="b"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></span>Decline</button>
+      <button type="button" class="act yes" id="answerBtn"><span class="b"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></span>Answer</button>
+    </div>
+  </section>
+</div>
 <div class="outer">
 <main class="app">
   <header class="callbar">
@@ -509,6 +559,102 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #v4Canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;background:#0b1620}
 #v4Back{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);filter:blur(14px) brightness(.55);display:block}
 .artv4 #scene{display:none}
+/* ---------- lobby: Enter, who calls, your name, ringing ---------- */
+.lobby{position:fixed;inset:0;z-index:50;display:flex;justify-content:center;background:#0a1d17;color:#f8edd2;font-family:var(--font-body)}
+.lobby[hidden]{display:none}
+.lobby .scr{position:relative;width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.lobby .scr[hidden]{display:none}
+.lobby .scr.in{animation:scrIn .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes scrIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.foil{background:var(--foil);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 rgba(255,244,200,.35)) drop-shadow(0 3px 2px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(255,200,90,.25))}
+.sc{font:700 12px/1 var(--font-body);letter-spacing:.22em;text-transform:uppercase;color:#e9c46e}
+.goldbtn{position:relative;border:0;border-radius:999px;padding:0 34px;height:60px;min-width:220px;font:italic 700 21px var(--serif);color:#3a2405;
+  background:var(--foil);box-shadow:inset 0 2px 0 rgba(255,255,255,.65),inset 0 -3px 0 rgba(90,55,8,.45),0 0 0 2px var(--foil-edge),0 10px 24px rgba(0,0,0,.55),0 0 30px rgba(255,205,100,.25);
+  text-shadow:0 1px 0 rgba(255,240,200,.6);cursor:pointer;overflow:hidden}
+.goldbtn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:sheen 3.6s ease-in-out infinite 1s}
+@keyframes sheen{0%,70%{left:-60%}100%{left:130%}}
+.goldbtn:active{transform:translateY(2px) scale(.98)}
+.pill{border:0;border-radius:999px;min-height:60px;padding:8px 24px;display:flex;align-items:center;justify-content:center;gap:14px;font:700 17px var(--font-body);color:#f8edd2;cursor:pointer;
+  background:linear-gradient(180deg,#1f5a45,#123a2d);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 1.5px #c9a24a,0 8px 20px rgba(0,0,0,.45)}
+.pill svg{flex:0 0 24px;width:24px;height:24px;color:#f1cf74}
+.pill:active{transform:translateY(2px)}
+.textlink{background:none;border:0;color:#e9c46e;font:700 14px var(--font-body);text-decoration:underline;text-underline-offset:3px;padding:10px;cursor:pointer}
+/* step 1: the door */
+.door{background:#2a0207}
+.door .drape{transition:none}
+.door .glow{position:absolute;inset:0;background:radial-gradient(ellipse 70% 45% at 50% 45%,rgba(255,190,90,.3),transparent 70%),linear-gradient(transparent 55%,rgba(0,0,0,.6));pointer-events:none}
+.door .val{position:absolute;left:-2%;right:-2%;top:0;height:76px;background:radial-gradient(ellipse 9% 60% at 50% 100%,rgba(0,0,0,.45),transparent 70%) 0 0/12.5% 100% repeat-x,repeating-linear-gradient(90deg,#5e0712 0,#9c1326 3%,#bf2034 4.5%,#7d0b1a 7%,#5e0712 8.333%);box-shadow:0 8px 18px rgba(0,0,0,.6)}
+.door .val::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:var(--foil)}
+.door .mid{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:90px 20px 40px;text-align:center}
+.door h1{margin:0;padding:0 8px 8px;font:400 clamp(62px,18vw,92px)/1.05 var(--script)}
+.door .sub{margin:0 0 30px;font:italic 600 19px var(--serif);color:#f6dfa8;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.door .star{width:44px;height:44px;margin-bottom:2px;filter:drop-shadow(0 0 10px rgba(255,210,110,.8))}
+.lobby.opening .door .drape.left{transition:transform 1.1s cubic-bezier(.65,0,.25,1);transform:translateX(-102%)}
+.lobby.opening .door .drape.right{transition:transform 1.1s cubic-bezier(.65,0,.25,1);transform:translateX(102%)}
+.lobby.opening .door .mid,.lobby.opening .door .val{transition:opacity .5s;opacity:0}
+/* evergreen room for the name and pick steps */
+.room{background:radial-gradient(ellipse 90% 60% at 50% 0%,#1f5040 0%,#0d2a21 55%,#081a14 100%)}
+.room::before{content:"";position:absolute;inset:0;background:radial-gradient(1.5px 1.5px at 12% 18%,#fff8 50%,transparent),radial-gradient(1px 1px at 70% 12%,#fff7 50%,transparent),radial-gradient(1.5px 1.5px at 86% 34%,#fff6 50%,transparent),radial-gradient(1px 1px at 30% 40%,#fff5 50%,transparent),radial-gradient(1.5px 1.5px at 52% 8%,#fff7 50%,transparent);pointer-events:none}
+.room .top{position:relative;width:100%;display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0;min-height:62px}
+.room .top .gear{background:rgba(255,255,255,.08);box-shadow:0 0 0 1px rgba(233,196,110,.5);color:#f1cf74}
+.room h2{margin:6px 0 4px;padding:0 16px 4px;font:italic 700 clamp(27px,7.6vw,35px)/1.15 var(--serif);text-align:center}
+.room .lead{margin:0 0 16px;color:#d8c9a4;font-size:15px;text-align:center;padding:0 24px}
+/* step 2: name */
+.namebox{position:relative;width:min(340px,88%);display:flex;flex-direction:column;gap:14px;align-items:stretch;margin:auto 0}
+.namebox .goldbtn{align-self:center}
+.namebox input{height:60px;border-radius:16px;border:0;padding:0 18px;font:700 22px var(--font-body);color:#2b1a08;background:#fbf3df;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.25),0 0 0 2px #c9a24a,0 8px 18px rgba(0,0,0,.4);text-align:center}
+/* step 3: pick */
+.cards{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(400px,90%);perspective:900px}
+.card{position:relative;aspect-ratio:3/4;border:0;padding:0;border-radius:16px;cursor:pointer;background:#000;overflow:hidden;
+  box-shadow:0 0 0 2px #7a5516,0 0 0 4px #e8c066,0 0 0 5px #7a5516,0 14px 28px rgba(0,0,0,.6);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.04);transition:transform .6s}
+.card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 22%,transparent 58%,rgba(8,20,15,.92));pointer-events:none}
+.card .plate{position:absolute;left:8px;right:8px;bottom:9px;z-index:2;text-align:center}
+.card .plate b{display:block;font:italic 700 20px/1.1 var(--serif);color:#fff5dc;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+.card .plate span{display:block;margin-top:3px;font:700 10px var(--font-body);letter-spacing:.18em;text-transform:uppercase;color:#f1cf74}
+.card:hover,.card:focus-visible{transform:translateY(-3px) rotateX(3deg)}
+.card:hover img{transform:scale(1.09)}
+.card:active{transform:scale(.97)}
+.opbtn{position:relative;width:min(400px,90%);margin-top:18px}
+.opbtn .t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left}
+.opbtn small{display:block;font:600 12px var(--font-body);color:#cdbb91}
+.pickfoot{position:relative;margin-top:auto;padding:6px 0 12px;display:flex;align-items:center;gap:2px;color:#cdbb91;font-size:14px}
+@media (max-height:760px){.cards{width:min(300px,76%);gap:10px}.room .lead{margin-bottom:10px}.opbtn{margin-top:12px}}
+@media (max-height:620px){.cards{width:min(250px,64%)}}
+/* step 4: ringing */
+.ring{background:#07140f}
+.ring .bg{position:absolute;inset:-40px;background-size:cover;background-position:center 30%;filter:blur(24px) brightness(.45) saturate(1.2)}
+.ring .bg2{position:absolute;inset:0;background:radial-gradient(ellipse 80% 55% at 50% 38%,transparent,rgba(5,15,11,.88))}
+.ring .mid{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;padding:11vh 20px 0;text-align:center}
+.ring .face{position:relative;width:min(210px,52vw);aspect-ratio:1;border-radius:50%;margin:26px 0 22px}
+.ring .face img{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 22%;
+  box-shadow:0 0 0 3px #7a5516,0 0 0 7px #e8c066,0 0 0 9px #7a5516,0 18px 40px rgba(0,0,0,.7)}
+.ring .face i{position:absolute;inset:-9px;border-radius:50%;border:2px solid rgba(241,207,116,.7);animation:pulse 2s ease-out infinite}
+.ring .face i+i{animation-delay:1s}
+@keyframes pulse{from{transform:scale(1);opacity:.9}to{transform:scale(1.45);opacity:0}}
+.ring .rwho{margin:0;font:italic 700 clamp(34px,10vw,44px)/1.1 var(--serif);color:#fff6de;text-shadow:0 3px 10px rgba(0,0,0,.7)}
+.ring .where{margin:8px 0 0;color:#e9c46e;font:600 16px var(--font-body)}
+.ring .acts{position:relative;z-index:2;width:100%;display:flex;justify-content:space-around;padding:0 30px 9vh}
+.ring .act{display:flex;flex-direction:column;align-items:center;gap:10px;font:700 15px var(--font-body);color:#f8edd2;background:none;border:0;cursor:pointer}
+.ring .act .b{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.25),0 0 0 2px #e8c066,0 0 0 3px #7a5516,0 12px 26px rgba(0,0,0,.6)}
+.ring .act svg{width:32px;height:32px;color:#fff}
+.ring .act.no .b{background:linear-gradient(180deg,#e2463c,#a91e1b)}
+.ring .act.no svg{transform:rotate(135deg)}
+.ring .act.yes .b{background:linear-gradient(180deg,#3fcf6a,#1e8c43);animation:ring 1.2s ease-in-out infinite}
+.ring .act:active .b{transform:scale(.94)}
+@media (prefers-reduced-motion:reduce){.goldbtn::after,.ring .face i,.ring .act.yes .b{animation:none}.lobby .scr.in{animation:none}}
+/* call screen in the same palette */
+.callbar{background:linear-gradient(180deg,#123328,#0b241c)!important;box-shadow:inset 0 -1px 0 rgba(241,207,116,.45)}
+.avatar{background:var(--foil)!important;color:#3a2405!important;border:2px solid #7a5516!important}
+.callid b{font-family:var(--serif);font-style:italic;font-size:19px!important}
+.callid span{color:#e9c46e!important}
+.callover{display:none!important}
+.caption .who{font:800 11px/1.5 var(--font-body)!important;letter-spacing:.16em;transform:none!important;border-radius:999px!important;padding:1px 10px!important;vertical-align:2px}
+.caption{border-top:2px solid #c9a24a!important;background:linear-gradient(180deg,#fbf3df,#f1e4c4)!important}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
 <script>
@@ -679,7 +825,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.0";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.1";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -724,7 +870,11 @@ function v4Poll(){
   V4.poll=setInterval(function(){
     if(!v4Ready()||!conv||textOnly)return;
     var v=0;try{v=conv.getOutputVolume()||0}catch(e){}
-    var lvl=V4.mute?0:Math.min(1,Math.max(0,(v-.01)*3.2));
+    /* loudness relative to this voice's recent peak, so quiet and loud voices both open the mouth */
+    V4.peak=Math.max((V4.peak||.12)*.996,v,.05);
+    var lvl=Math.min(1,Math.max(0,(v-.006)/(V4.peak*.7)));
+    if(Date.now()-(V4.alignAt||0)<180)lvl=Math.max(lvl*.5,V4.align);
+    if(V4.mute)lvl=0;
     if(lvl>.04){
       if(!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}
       V4.quiet=0;V4.np.level(V4.turn,lvl);
@@ -733,6 +883,10 @@ function v4Poll(){
   },40);
 }
 function v4NewTurn(){V4.turn++;V4.heard=false}
+/* the mouth follows the letters as the audio actually plays them (ElevenLabs alignment), so it lands on the vowels */
+function v4Char(ch){if(!v4Ready()||!conv||V4.mute)return;var c=String(ch||"").toLowerCase(),a;
+  a=/[ao]/.test(c)?.85:/[eiuy]/.test(c)?.58:/[mbp]/.test(c)?0:/[fvw]/.test(c)?.22:/[a-z]/.test(c)?.36:.04;
+  V4.align=a;V4.alignAt=Date.now();if(a>.04&&!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}V4.np.level(V4.turn,a)}
 /* snack actions run in a speech pause; barge-in cancels them */
 function v4RunSnack(){
   var p=V4.pending;V4.pending=null;if(!p||!v4Ready())return;
@@ -798,7 +952,7 @@ function v4Context(){
   var room=ROOMS[V4.room]||ROOMS[0];
   return " "+a.brief+" WHO IS WHERE: "+(SCENE[V4.room]||SCENE[0])+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking."+(V4.tier<2?" Do not use Spiked eggnog.":"");
 }
-function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"Locked once the call starts."}
+function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=status!=="idle"?"You're on a call now, so this is locked. Hang up, then change it before the next call.":V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"Pick this before you start a call."}
 function syncV4(){
   $("v4Off").setAttribute("aria-pressed",String(!V4.on));$("v4On").setAttribute("aria-pressed",String(V4.on));$("v4Opts").hidden=!V4.on;
   $("roomSel").value=store.get("room","shuffle");var sn=store.get("snow","1")==="1";$("snowBtn").setAttribute("aria-pressed",String(sn));$("snowBtn").textContent=sn?"Snow on":"Snow off";
@@ -830,7 +984,7 @@ function onAlign(a){
       if(!/\s/.test(ch))resp.said++;
       var who=curWho();
       Object.keys(CH).forEach(function(k){if(k!==who)setMouth(k,0)});
-      setMouth(who,viseme(ch));wiggle(who);
+      setMouth(who,viseme(ch));wiggle(who);v4Char(ch);
       var si=whoAt(resp.segs,resp.said);if(si>=0)showSeg(si);
     },st[i]||0));
   });
@@ -861,7 +1015,7 @@ function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
 function curtain(open){var c=$("curtain");c.classList.toggle("open",!!open);
   if(!V4.np)return;clearTimeout(V4.curT);
   if(open){V4.np.resume()}else V4.curT=setTimeout(function(){if(status==="idle"&&!$("curtain").classList.contains("open"))V4.np.pause()},1500)}
-function showOver(again){curtain(false);$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
+function showOver(again){curtain(false);wakeOn(false);if(again&&$("lobby")){setTimeout(function(){if(status==="idle")lobby("pick")},1600)}$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
 /* who is on the line: one of the cast rings you, or you ring the switchboard */
 var FROM={santa:{name:"Santa Claus",av:"S"},mrs:{name:"Mrs. Claus",av:"M"},rusty:{name:"Rusty the Elf",av:"R"},rudolph:{name:"Rudolph",av:"R"},operator:{name:"North Pole Switchboard",av:"NP"}};
 var from=store.get("from","santa");if(!FROM[from])from="santa";
@@ -919,7 +1073,7 @@ async function startCall(){
   var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
-  if(status==="idle"&&!conv&&!startCall.retry){if(noMic)silentMic(false);noMic=false;textOnly=false}if(!startCall.retry)voiceNote("");startCall.retry=false;
+  if(status==="idle"&&!conv&&!startCall.retry){if(noMic)silentMic(false);noMic=false;textOnly=false}if(!startCall.retry)voiceNote("");lobby(null);wakeOn(true);startCall.retry=false;
   status="connecting";curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
@@ -982,6 +1136,42 @@ nameBox.addEventListener("input",nameChanged);
 $("nameAns").addEventListener("input",function(){nameBox.value=this.value;nameChanged()});
 $("nameAns").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();this.blur()}});
 showName();
+
+/* ---------- lobby: Enter, your name (once), who calls you, ringing ---------- */
+var LOB={step:"door",ringT:null,ringN:0};
+function lobby(step){var L=$("lobby");if(!L)return;L.hidden=!step;if(!step){ringStop();return}
+  L.classList.remove("opening");LOB.step=step;
+  L.querySelectorAll(".scr").forEach(function(x){var on=x.dataset.step===step;x.hidden=!on;x.classList.toggle("in",on)});
+  if(step==="pick"){var n=cleanName();$("pickHi").textContent=n?"Who should call you, "+n+"?":"Who should call you?";$("pickMe").textContent=n?"Calling as "+n+".":"";$("notMe").textContent=n?"Change name":"Add your name"}
+  if(step==="name"){$("lobbyName").value=$("nameBox").value;setTimeout(function(){$("lobbyName").focus()},350)}
+}
+$("enterBtn").addEventListener("click",function(){audioCtx();$("lobby").classList.add("opening");setTimeout(function(){lobby(cleanName()?"pick":"name")},950)});
+function saveLobbyName(){nameBox.value=$("lobbyName").value.trim().slice(0,24);nameChanged();lobby("pick")}
+$("nameGo").addEventListener("click",saveLobbyName);
+$("lobbyName").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();saveLobbyName()}});
+$("notMe").addEventListener("click",function(){lobby("name")});
+$("lobbyGear").addEventListener("click",function(){syncSheet();$("sheet").hidden=false});
+document.querySelectorAll("#lobby .card").forEach(function(b){b.addEventListener("click",function(){audioCtx();from=this.dataset.c;store.set("from",from);syncFrom(false);ringStart()})});
+$("opBtn").addEventListener("click",function(){audioCtx();from="operator";store.set("from",from);syncFrom(false);lobby(null);startCall()});
+function ringStart(){var img="northpole/cards/"+from+".webp";$("ringWho").textContent=FROM[from].name;$("ringImg").src=img;$("ringBg").style.backgroundImage="url("+img+")";
+  lobby("ring");ringStop();LOB.ringN=0;ringBurst();LOB.ringT=setInterval(ringBurst,3000)}
+/* an original double ring: two short bell bursts and a pause, plus a buzz on phones that vibrate */
+function ringBurst(){if(++LOB.ringN>10){ringStop();lobby("pick");return}
+  try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}
+  var c=audioCtx();if(!c)return;[0,.5].forEach(function(at){
+    for(var k=0;k<8;k++){var t=c.currentTime+at+k*.05,o=c.createOscillator(),o2=c.createOscillator(),g=c.createGain();
+      o.frequency.value=1318;o2.frequency.value=1568;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+.045);
+      o.connect(g);o2.connect(g);g.connect(c.destination);o.start(t);o2.start(t);o.stop(t+.05);o2.stop(t+.05)}})}
+function ringStop(){clearInterval(LOB.ringT);LOB.ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
+$("declineBtn").addEventListener("click",function(){ringStop();lobby("pick")});
+$("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startCall()});
+/* keep the screen awake during a call */
+var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
+lobby("door");
+/* phones keep old copies of the page: if a newer build is online, reload once to get it */
+var BUILD="2026-12-14e";
+try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
+  if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
 $("callBtn").addEventListener("click",function(){audioCtx();startCall()});
 $("micBtn").addEventListener("click",function(){
@@ -1093,7 +1283,7 @@ $("endBtn").addEventListener("click",function(){if(status!=="idle")hangUp()});
 function openKeys(on){$("typeRow").hidden=!on;$("keyBtn").setAttribute("aria-pressed",String(on));if(on&&status==="connected")setTimeout(function(){$("msgBox").focus()},50)}
 $("keyBtn").addEventListener("click",function(){openKeys($("typeRow").hidden)});
 
-micUI();syncV4();syncFrom(false);if(store.get("v4","0")==="1")setV4(true);
+micUI();syncV4();syncFrom(false);if(store.get("v4","1")==="1")setV4(true);
 if(!EL){setDot("dLine","bad");$("tLine").textContent="call system did not load"}
 })();
 </script>
