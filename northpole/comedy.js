@@ -102,7 +102,13 @@ x:[
 "The red suit is dry clean only and it has seen things. Mostly gravy. Some of it not gravy.",
 "After four hundred years Mrs. Claus still makes Santa's sleigh bells jingle, mostly by threatening them.",
 "For the caller's ex, Santa has a lump of coal and a very specific suggestion about where it goes.",
-"On New Year's resolutions: the caller will be back on their bullshit by January fourth. Santa has the data."]
+"On New Year's resolutions: the caller will be back on their bullshit by January fourth. Santa has the data.",
+"Santa has been sneaking into bedrooms for four hundred years, and the caller's is the only one where fuck all is ever happening.",
+"Santa gets round the whole world in one night and still lasts longer than the caller does.",
+"The caller's dating profile is on the Naughty List for fraud. Six foot, loves hiking, my arse.",
+"Santa walked in on the caller once. He has delivered to war zones, and that is the one he cannot forget.",
+"Santa says the caller's idea of dirty talk is asking whether the dishwasher has been emptied.",
+"Santa keeps a list of who is naughty and frankly he is jealous of most of it. He has been on one birthday shag a year since 1903."]
 },
 mrs:{
 kids:[
@@ -169,7 +175,13 @@ x:[
 "She is sweet as pie until somebody touches her Polar Bear. Then she is a bitch in a bonnet, and proud.",
 "Ho ho ho is what he called her after two schnapps. It earned him a week on the couch with his own hand for company.",
 "When she says bless your heart, it means fuck right off, with love.",
-"She tells the caller: you have a face for mistletoe and a mouth for the Naughty List, dear. I like you."]
+"She tells the caller: you have a face for mistletoe and a mouth for the Naughty List, dear. I like you.",
+"She faked it for the whole of the eighteen hundreds. The man thinks foreplay is taking his boots off.",
+"He shouts ho ho ho in bed. One ho is plenty, and she is fucking bored.",
+"The beard tickles, and that is the only compliment he is getting.",
+"Santa in bed is like a Christmas cracker: one loud bang, a shit joke and a paper hat.",
+"She tells the caller: if he cannot find it, darling, draw him a map. I laminated mine.",
+"She wants a toy boy for Christmas. Rusty does not count, he is a toy maker, it is different, she checked."]
 },
 rusty:{
 kids:[
@@ -238,7 +250,13 @@ x:[
 "Last New Year he woke up in a sombrero, married to a pinata. She got half, and she was the best he ever had.",
 "He has seen the caller's wish list. Dirty bastard. Respect.",
 "He told Santa exactly where to shove the sleigh. It would not fit. He offered to help.",
-"He says the only thing stiffer than the eggnog is his back, so everyone can calm the fuck down."]
+"He says the only thing stiffer than the eggnog is his back, so everyone can calm the fuck down.",
+"He is two feet tall and has still seen more action than the caller this year, and his was with a rocking horse. Do not ask.",
+"The elves' Christmas party makes a stag night look like church. He woke up glued to the photocopier with tinsel somewhere tinsel should never fucking be.",
+"He is on three dating apps. Height: fun size. Job: handles Santa's package.",
+"He says the caller could not pull a cracker.",
+"The Naughty List is the only list he wants to be on. Top or bottom, he is flexible.",
+"The elf walk of shame is brutal: everyone can hear the bloody bells on your shoes."]
 },
 rudolph:{
 kids:[
@@ -314,7 +332,10 @@ x:[
 "Hold please, sugar tits. Sorry, sugarplum. Long night.",
 "She knows who Mrs. Claus was seeing before Santa. Taller, cupcake. Much taller.",
 "She has listened in on every booty call at the Pole. Rusty's are short. In every sense.",
-"She tells the caller: honey bun, with a voice like that you can ring my after hours line for free."]
+"She tells the caller: honey bun, with a voice like that you can ring my after hours line for free.",
+"She tells the caller the heavy breathing costs extra, honey bun.",
+"She has been putting people through for two hundred years, and a few of them thanked her after, sugarplum.",
+"She keeps Rusty on hold for fun. He likes it. That is between them."]
 }
 };
 
