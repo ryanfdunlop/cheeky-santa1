@@ -13,6 +13,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.nio.ByteOrder
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -31,7 +32,9 @@ class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var session: ConversationSession? = null
     private var job: Job? = null
-    private var lastLevel = 0L
+    @Volatile private var lastLevel = 0L
+    @Volatile private var frameSeen = 0L
+    private var framePeak = 0.0
     @Volatile private var generation = 0
 
     val active: Boolean get() = session != null || job?.isActive == true
@@ -87,9 +90,34 @@ class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit
                     onAgentResponseCorrectionEvent = { text, _ -> send(gen, "correction") { put("message", text) } },
                     onInterruption = { _ -> send(gen, "interruption") },
                     onAudioAlignment = { a -> send(gen, "alignment") { put("alignment", toJson(a)) } },
+                    /* Real loudness of the voice as it plays, about 30 times a second, so the mouth moves smoothly. */
+                    onAudioFrame = { f ->
+                        try {
+                            if (f.bitsPerSample == 16) {
+                                val sb = f.audioData.duplicate().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                                val n = sb.remaining()
+                                if (n > 0) {
+                                    var sum = 0.0
+                                    var i = 0
+                                    while (i < n) { val v = sb.get(i) / 32768.0; sum += v * v; i += 2 }
+                                    val rms = Math.sqrt(sum / ((n + 1) / 2))
+                                    if (rms > framePeak) framePeak = rms
+                                    val now = SystemClock.uptimeMillis()
+                                    frameSeen = now
+                                    if (now - lastLevel >= 33) {
+                                        lastLevel = now
+                                        val out = Math.min(1.0, framePeak * 2.5)
+                                        framePeak = 0.0
+                                        send(gen, "level") { put("level", out) }
+                                    }
+                                }
+                            }
+                        } catch (_: Throwable) {}
+                    },
+                    /* Coarse fallback, only used if raw voice frames are not arriving. */
                     onAudioLevelChanged = { level ->
                         val now = SystemClock.uptimeMillis()
-                        if (now - lastLevel >= 60) { lastLevel = now; send(gen, "level") { put("level", level.toDouble()) } }
+                        if (now - frameSeen > 1000 && now - lastLevel >= 60) { lastLevel = now; send(gen, "level") { put("level", level.toDouble()) } }
                     },
                     onUnhandledClientToolCall = { call ->
                         send(gen, "tool") {
