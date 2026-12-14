@@ -197,15 +197,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   </section>
   <section class="scr room" data-step="pick" hidden>
     <div class="top"><span class="sc">North Pole &middot; Calls</span><button type="button" class="gear" id="lobbyGear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
-    <h2 class="foil" id="pickHi">Who should call you?</h2>
-    <p class="lead">Tap someone and they'll ring you.</p>
+    <h2 class="foil" id="pickHi">Call the North Pole</h2>
+    <button type="button" class="pill opbtn" id="opBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span class="t">Call the North Pole<small>Twinkle the operator puts you through</small></span></button>
+    <p class="lead orlead">Or tap someone and they'll ring you.</p>
     <div class="cards">
       <button type="button" class="card" data-c="santa"><img src="northpole/cards/santa.webp" alt=""><span class="plate"><b>Santa</b><span>Jolly old elf</span></span></button>
       <button type="button" class="card" data-c="mrs"><img src="northpole/cards/mrs.webp" alt=""><span class="plate"><b>Mrs. Claus</b><span>Fresh cookies</span></span></button>
       <button type="button" class="card" data-c="rusty"><img src="northpole/cards/rusty.webp" alt=""><span class="plate"><b>Rusty</b><span>Grumpy elf</span></span></button>
       <button type="button" class="card" data-c="rudolph"><img src="northpole/cards/rudolph.webp" alt=""><span class="plate"><b>Rudolph</b><span>A little shy</span></span></button>
     </div>
-    <button type="button" class="pill opbtn" id="opBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span class="t">Call the North Pole<small>Twinkle the operator puts you through</small></span></button>
     <div class="pickfoot"><span id="pickMe"></span><button type="button" class="textlink" id="notMe">Change name</button></div>
   </section>
   <section class="scr ring" data-step="ring" hidden>
@@ -651,11 +651,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .card:hover,.card:focus-visible{transform:translateY(-3px) rotateX(3deg)}
 .card:hover img{transform:scale(1.09)}
 .card:active{transform:scale(.97)}
-.opbtn{position:relative;width:min(400px,90%);margin-top:18px}
+.opbtn{position:relative;width:min(400px,90%);margin:4px 0 16px;min-height:72px;font-size:20px;background:linear-gradient(180deg,#d63a3a,#9c1a22);border:2px solid #e9c46a;box-shadow:0 10px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.3)}
+.opbtn small{color:#ffe9c2 !important}
+.room .orlead{margin-bottom:12px}
 .opbtn .t{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;text-align:left}
 .opbtn small{display:block;font:600 12px var(--font-body);color:#cdbb91}
 .pickfoot{position:relative;margin-top:auto;padding:6px 0 12px;display:flex;align-items:center;gap:2px;color:#cdbb91;font-size:14px}
-@media (max-height:760px){.cards{width:min(300px,76%);gap:10px}.room .lead{margin-bottom:10px}.opbtn{margin-top:12px}}
+@media (max-height:760px){.cards{width:min(300px,76%);gap:10px}.room .lead{margin-bottom:10px}.opbtn{margin:2px 0 10px;min-height:62px}}
 @media (max-height:620px){.cards{width:min(250px,64%)}}
 /* step 4: ringing */
 .ring{background:#07140f}
@@ -1324,6 +1326,7 @@ function sayPhone(segs){
   })})});
 }
 
+function isPreview(){var h=location.hostname;return !(h==="ryanfdunlop.github.io"||h==="localhost"||h==="127.0.0.1"||h==="")}
 function explain(err){
   var m=String((err&&(err.message||err.reason))||err||"").toLowerCase();
   if(/quota|limit|credit|minutes|payment|exceed/.test(m))return "Santa's line is out of call minutes for this month. Use the free phone voice version from the gear menu.";
@@ -1388,7 +1391,9 @@ async function startCall(){
       setDot("dVoice","warn");$("tVoice").textContent="robot phone voice: the real voices could not start";
       status="idle";startCall.retry=true;return startCall();
     }
-    status="idle";conv=null;micUI();showOver(true);stopTimer("Call failed");setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
+    if(why==="mic")why="The microphone is blocked and the call could not start. Allow the microphone for this site, then tap Call back.";
+    var pv=isPreview();if(pv)why="This is a preview copy, so calls cannot connect here. Nothing is broken. Live calls only work on the real site.";
+    status="idle";conv=null;micUI();showOver(true);stopTimer(pv?"Preview only, no live calls":"Call failed");setDot("dLine","bad");$("tLine").textContent=pv?"preview copy, calls are off":"did not connect";caption("none",why);
   }
 }
 async function hangUp(){glowStop();var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
@@ -1413,7 +1418,7 @@ var LOB={step:"door",ringT:null,ringN:0};
 function lobby(step){var L=$("lobby");if(!L)return;L.hidden=!step;if(!step){ringStop();return}
   L.classList.remove("opening");LOB.step=step;
   L.querySelectorAll(".scr").forEach(function(x){var on=x.dataset.step===step;x.hidden=!on;x.classList.toggle("in",on)});
-  if(step==="pick"){var n=cleanName();$("pickHi").textContent=n?"Who should call you, "+n+"?":"Who should call you?";$("pickMe").textContent=n?"Calling as "+n+".":"";$("notMe").textContent=n?"Change name":"Add your name"}
+  if(step==="pick"){var n=cleanName();$("pickHi").textContent=n?"Ready to call, "+n+"?":"Call the North Pole";$("pickMe").textContent=n?"Calling as "+n+".":"";$("notMe").textContent=n?"Change name":"Add your name"}
   if(step==="name"){$("lobbyName").value=$("nameBox").value;setTimeout(function(){$("lobbyName").focus()},350)}
 }
 $("enterBtn").addEventListener("click",function(){audioCtx();$("lobby").classList.add("opening");setTimeout(function(){lobby(cleanName()?"pick":"name")},950)});
@@ -1460,7 +1465,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14-eve-4";
+var BUILD="2026-12-14-eve-5";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
