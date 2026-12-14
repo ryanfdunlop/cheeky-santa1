@@ -46,6 +46,17 @@ Window API: `NorthPole.setup({character, tier, location, snow, ambience, intensi
 
 The page calls it through `snd(...)` in `index.html`, which does nothing if the script is missing.
 
+## Christmas Eve art pack (expressions, toasts, gift pictures, flyby)
+
+Built from the "North Pole V4, Christmas Eve and gifts" pack by `tools/build-art.py` (run it against the unzipped pack). The pack itself, its demo page, full size sheets and sample voice are not in this repository.
+
+- Faces: `northpole/<who>-face.webp` holds nine mouth shapes and nine eye states per actor, already fitted to the head the renderer draws and cut to a soft mask. The page sends the shape of each letter as the voice plays it (`NorthPole.viseme(turn, 0..8)`); the voice level is the fallback. Eyes glance, blink and lift the brows on loud syllables.
+- Rudolph: `rudolph-turns.webp` (idle head turns, one at a time and back through straight) and `rudolph-fly.webp` (the gallop frames `NorthPole.fly` was already waiting for).
+- Toasts: `NorthPole.toast(turn, name)` plays lift, cheers, sip, cheers, lift. `cheers-<who>.webp` has the cocoa and milk rows. The rows with alcohol are separate files in `northpole/adult/` and are only requested on an unlocked 18+ call. A toast starts when the cast says cheers (or through the optional `cheers` client tool) and waits for the end of the line.
+- Gift pictures: `northpole/props.json` is the fixed list (107 items, one small picture each in `northpole/props/`). Words from the call are matched against it and one picture shows beside the speaker for about three seconds. Repeats are held back for 30 seconds. The GTA VI case shows on the 9 to 17 audience and up, never on the little-kid or family settings. The 10 adult items live in `northpole/adult/` and are only fetched on an unlocked 18+ call; they are dropped when the audience goes back down or the call ends. These are public static files, so this keeps adult pictures off kids' calls, it does not make them secret.
+- Christmas Eve (Settings): Off, Leaving soon (Santa answers but has to go and deliver), In the air (the first call to Santa shows the sleigh crossing the sky, then Mrs. Claus takes the call in her kitchen; after that Santa is hidden and his calls go to her until "Play the sleigh flyby again" or Off). Code in `northpole/eve/`. Santa's radio line is `northpole/eve/santa-line.mp3`, recorded with his own ElevenLabs voice; without that file the flyby plays with bells and subtitles only.
+- Tests: `node tests/test-eve.cjs` (the pack's state test) and `tests/app-test.js` (the real page in an emulated phone with a stand-in for the ElevenLabs call).
+
 ## Studio 7.3 rig (behind a switch)
 
 `northpole/rig.js` is the character rig from North Pole Studio 7.3 (it began as Santa Studio v5), ported for calls.
