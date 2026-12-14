@@ -42,17 +42,50 @@ function need(n){
     else if(n==="rudolph")art[n]=tiles(img,6,512);
     else if(n==="rusty-snacks")art.nog=tiles(img,6,418).concat(art.nog?art.nog.slice(6):[]);
     else if(n==="rusty-nog"){var row=tiles(img,3,418);art.nog=(art.nog||[]).slice(0,6);while(art.nog.length<6)art.nog.push(null);art.nog=art.nog.concat(row)}
+    else if(/-face$/.test(n))faces[n.slice(0,-5)]={img:img,parts:{}};
+    else if(n==="rudolph-turns")art.turns=turnTiles(img);
+    else if(/cheers-/.test(n)){var cw=n.replace(/^.*cheers-/,""),ad=n.indexOf("adult/")===0;if(ad&&S.tier<2)return;(ad?cheersAdult:cheers)[cw]=tiles(img,Math.round(img.height/418)*3,418)}
     else art[n]=img;
   });
   return waiting[n];
 }
 /* adult assets are gated: the eggnog row is a separate file, only fetched for adult tiers */
+/* Locked-head face parts (the Christmas Eve art pack). Each actor has one small sheet: nine mouth shapes on the top
+   row and nine eye states on the bottom row, already fitted to the head this renderer draws and already cut to a
+   soft mask, so only the part of the face that changes is ever drawn. FACE holds where each row sits on the 418 tile. */
+var FACE={"santa":{"mx":139,"my":217,"ex":104,"ey":74,"cw":237,"ch":153},"rusty":{"mx":119,"my":206,"ex":122,"ey":70,"cw":226,"ch":158},"mrs":{"mx":170,"my":205,"ex":146,"ey":122,"cw":175,"ch":110}},faces={};
+function facePart(who,row,k){
+  var f=faces[who],F=FACE[who];if(!f)return null;
+  var key=row*9+k,c=f.parts[key];
+  if(!c){c=f.parts[key]=mk(F.cw,F.ch);c.getContext("2d").drawImage(f.img,k*F.cw,row*F.ch,F.cw,F.ch,0,0,F.cw,F.ch)}
+  return c;
+}
+/* Rudolph's nine head turns, fitted to his bust: straight, left, right, down, up, lean left, lean right, left-down, right-up */
+var TURN_NOSE=[[271.5,291.7],[198.2,289.3],[337.9,290.2],[269.2,346.6],[268.2,228.9],[287.9,280.6],[273.0,283.5],[211.8,332.4],[344.9,252.7]];
+function turnTiles(img){
+  var out=[],d=img.width/3;
+  for(var i=0;i<9;i++){var tl=mk(418,418);tl.getContext("2d").drawImage(img,i%3*d+d*2/512,Math.floor(i/3)*d+d*2/512,d*508/512,d*508/512,0,0,418,418);out.push(tl)}
+  return out;
+}
+/* toasts: kid-safe rows and the rows with alcohol are separate files; the adult file is only asked for on an adult call */
+var cheers={},cheersAdult={};
+var TOASTS={santa:[["Cocoa","Milk and cookie"],["Tequila"]],mrs:[["Cocoa"],["Peppermint martini","Champagne"]],rusty:[["Cocoa"],["Rusty Nail","Rum"]]};
+function toastMenu(){var m=TOASTS[S.who];return m?m[0].concat(S.tier>=2?m[1]:[]):[]}
+function toastSheets(){return TOASTS[S.who]?["cheers-"+S.who].concat(S.tier>=2?["adult/cheers-"+S.who]:[]):[]}
+function toastTile(i){var w=S.who,a=cheers[w]||[];return i<a.length?a[i]:S.tier>=2&&cheersAdult[w]?cheersAdult[w][i-a.length]:null}
+/* leaving an adult call: forget every adult picture and anything queued, so nothing adult can be drawn on a kids' call */
+function dropAdult(){
+  cheersAdult={};if(art.nog)art.nog=art.nog.slice(0,6);
+  Object.keys(imgs).forEach(function(k){if(k.indexOf("adult/")===0||k==="rusty-nog"){delete imgs[k];delete waiting[k]}});
+  if(prop&&prop.adult)prop=null;if(toast){var c=toast.cb;toast=null;if(c)try{c(false)}catch(e){}}
+}
 function snackSheets(){return S.who==="santa"?["cookies"]:S.who==="rusty"?(S.tier>=2?["rusty-snacks","rusty-nog"]:["rusty-snacks"]):[]}
 function ready(who){return NEEDS[who].every(function(n){return n==="jolly"||n==="cast"?!!art[n]:!!art[n]})&&!!art.places}
-function loadFor(who){return Promise.all(["places"].concat(NEEDS[who]).map(need))}
+function extras(who){return (FACE[who]?[who+"-face"]:who==="rudolph"?["rudolph-turns"]:[])}
+function loadFor(who){extras(who).forEach(need);return Promise.all(["places"].concat(NEEDS[who]).map(need))}
 function preloadRest(){
   var later=CAST.filter(function(c){return c!==S.who});
-  var go=function(){later.forEach(function(c){NEEDS[c].forEach(need)});snackSheets().forEach(need)};
+  var go=function(){later.forEach(function(c){NEEDS[c].forEach(need);extras(c).forEach(need)});snackSheets().forEach(need);toastSheets().forEach(need)};
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,800);
 }
 
@@ -66,6 +99,26 @@ var M={b:0,x:0,r:0,talk:0,say:0,kick:0,px:0,py:0};
 /* mouth model: one continuous "how open" value, eased twice so it has no sudden starts or stops.
    The mid and wide mouth shapes fade in over the resting mouth by how open it is, instead of switching. */
 var mouthOpen=0,wMid=0,wWide=0,midShape=2,midFree=true,closing=0;
+/* speech shapes: 0 closed, 1 parted, 2 EH, 3 AH, 4 OO, 5 EE, 6 F/V, 7 L, 8 M/B/P. The page sends the shape of each letter
+   as the voice plays it; when none has arrived lately the smoothed voice level picks one instead. */
+var vis=0,visAt=-1e9,visNow=0,visSince=0,browA=0,gaze={k:0,a:0,on:false,until:0,next:0},turnK=0,turnUntil=0,turnNext=0;
+var toast=null,toastMix=null,prop=null,visMix=null;
+function visemeNow(t,talking){
+  var want=!talking?0:t-visAt<210?vis:amp>.5?3:amp>.24?2:amp>.07?1:0;
+  if(want!==visNow&&t-visSince>=38){visNow=want;visSince=t}
+  return visNow;
+}
+/* eyes: a look to the side or up now and then while listening, and the brows lift on the loud syllables */
+function eyesNow(t,talking,calm){
+  browA+=((talking&&calm&&mouthOpen>.62?1:0)-browA)*(1-Math.exp(-DT/(talking?150:260)));
+  if(!gaze.next)gaze.next=t+2500+Math.random()*3000;
+  if(gaze.on&&(t>gaze.until||talking||!calm))gaze.on=false;
+  if(!gaze.on&&gaze.a<.03&&!talking&&calm&&t>gaze.next){
+    var pick=Math.random();gaze.k=pick<.3?1:pick<.6?2:pick<.78?3:pick<.9?6:8;gaze.on=true;
+    gaze.until=t+500+Math.random()*900;gaze.next=gaze.until+2800+Math.random()*5200;
+  }
+  gaze.a+=((gaze.on?1:0)-gaze.a)*(1-Math.exp(-DT/90));
+}
 function mouthModel(talking){
   mouthOpen+=(amp-mouthOpen)*(1-Math.exp(-DT/26));
   wMid=ease((mouthOpen-.07)/.19);wWide=ease((mouthOpen-.48)/.24);
@@ -120,7 +173,7 @@ function makeBuffers(){
   ctx=mk(418,418).getContext("2d");
   face=mk(418,418);patch=face.getContext("2d");
   figures=mk(450,800);fg=figures.getContext("2d");
-  faceMix=mixer(418);mouthMix=mixer(418);deerMix=mixer(418);
+  faceMix=mixer(418);mouthMix=mixer(418);deerMix=mixer(418);toastMix=mixer(418);visMix=mixer(240);
   mist=mk(150,96);fog=mist.getContext("2d");rays=fog.createImageData(150,96);
   xfade=mk(450,800);xf=xfade.getContext("2d");
 }
@@ -273,14 +326,21 @@ function rudolph(c,t){
   if(open!==deerState.open&&t-deerState.openAt>=80){deerState.open=open;deerState.openAt=t}
   var frame=shy?3:no?4:shock?2:r==="Smile"||deerState.open||flyAt>-1e8?1:deerState.blink?5:0;
   var xy=[[273,292],[273,289],[273,288],[275,313],[287,294],[273,292]][frame];
+  /* idle head turns: only while he is quiet and plain, one pose at a time and always back through straight */
+  var quiet=art.turns&&r==="Listening"&&frame===0&&t-lastLevel>700&&flyAt<-1e8&&NOSE.want<.05;
+  if(!turnNext)turnNext=t+1800+Math.random()*2500;
+  if(turnK&&(!quiet||t>turnUntil)){turnK=0;turnNext=t+2600+Math.random()*4200}
+  else if(!turnK&&quiet&&t>turnNext&&deerMix.left<.02){turnK=1+Math.floor(Math.random()*8);turnUntil=t+900+Math.random()*1500}
+  if(turnK&&quiet)xy=TURN_NOSE[turnK];
   /* the nose light glides with the dissolve instead of jumping between frames */
-  var f=1-Math.exp(-DT/45);noseX+=(xy[0]-noseX)*f;noseY+=(xy[1]-noseY)*f;
+  var turning=turnK&&quiet||deerMix.group==="deer"&&String(deerMix.key).charAt(0)==="t";
+  var f=1-Math.exp(-DT/(turning?120:45));noseX+=(xy[0]-noseX)*f;noseY+=(xy[1]-noseY)*f;
   deerState.lean+=((shy?-.06:0)-deerState.lean)*(1-Math.exp(-DT/110));
   var x=noseX,y=noseY,sy=.006*M.b+.004*M.talk+M.kick;
   /* where he stands: pulled back so his whole head, ears and shoulders are in the picture */
   var px=225+M.x+(no?wave*17:0),py=DEER_Y-248*DEER_S*sy-1.2*M.talk+(nod?wave*16:0);
   var rot=(no?wave*.065:0)+deerState.lean+M.r*.8*RAD,zx=DEER_S*(1+.002*M.b+.011*M.say),zy=DEER_S*(1+sy+.011*M.say);
-  var fly=flight(t),sprite=mixTo(deerMix,art.rudolph[frame],frame,"deer",t,45);
+  var fly=flight(t),sprite=turnK&&quiet?mixTo(deerMix,art.turns[turnK],"t"+turnK,"deer",t,130):mixTo(deerMix,art.rudolph[frame],frame,"deer",t,turning?130:45);
   var w=fly?fly.w:0,flip=fly?fly.flip:1;
   if(fly){
     /* in the air: glide between his standing spot and the flight path, so take-off and landing have no jump */
@@ -307,7 +367,7 @@ function rudolph(c,t){
   c.drawImage(figures,0,0);
   c.save();
   c.translate(px,py);c.rotate(rot);c.scale(zx,zy);c.translate(-264,-264);
-  if(fly&&art.fly){x=FLY_NOSE[0];y=FLY_NOSE[1];if(fly.flip<0)x=528-x}
+  if(fly&&art.fly){x=noseX+(FLY_NOSE[0]-noseX)*w;y=noseY+(FLY_NOSE[1]-noseY)*w;if(fly.flip<0)x=528-x}
   NOSE.boost+=(NOSE.want-NOSE.boost)*(1-Math.exp(-DT/(NOSE.want>NOSE.boost?60:260)));
   var fq=(t-NOSE.flashAt)/520,fl=fq>=0&&fq<1?NOSE.flashK*Math.pow(1-fq,2):0,bo=NOSE.boost+fl;
   var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0)+bo);
@@ -324,7 +384,7 @@ function rudolph(c,t){
 }
 /* Rudolph's flight: a few seconds around the room and back to his spot. The path is a pure function of time,
    so it is smooth at any frame rate. "near" (0 far, 1 close) drives his size, so he sweeps away and back. */
-var DEER_S=.9,DEER_Y=594,flyAt=-1e9,flyMs=9000,FLY_NOSE=[273,292];
+var DEER_S=.9,DEER_Y=594,flyAt=-1e9,flyMs=9000,FLY_NOSE=[384,219];
 function flyTiles(img){
   var out=[],d=img.width/2;
   for(var i=0;i<4;i++){var tl=mk(512,512);tl.getContext("2d").drawImage(img,i%2*d,Math.floor(i/2)*d,d,d,0,0,512,512);out.push(tl)}
@@ -404,10 +464,42 @@ function mrsPart(b,k,alpha){
   }
   ctx.globalAlpha=alpha>1?1:alpha;ctx.drawImage(p,0,0);ctx.globalAlpha=1;
 }
+/* a locked-head face part (already in the space of her first painting) placed onto head b */
+function mrsFace(b,c,x,y,alpha){
+  if(!c||alpha<=.01)return;
+  var fit=b===0?null:MRS_FIT[b*10];if(b!==0&&!fit)return;
+  ctx.save();if(fit)ctx.setTransform(fit[0],fit[1],fit[2],fit[3],fit[4],fit[5]);
+  ctx.globalAlpha=alpha>1?1:alpha;ctx.drawImage(c,x,y);ctx.restore();
+}
 var edgePaths={};
 function edge(elf,idx){var k=(elf?"e":"s")+idx;return edgePaths[k]||(edgePaths[k]=new Path2D(EDGES[elf?"elf":"santa"][idx]))}
+/* a toast: lift, cheers, sip, cheers, lift. The painted cut-out is the whole picture, so no mouth or eyes are stamped on it. */
+var TOAST_AT=[0,400,1100,1950,2170,2470],TOAST_COL=[0,1,2,1,0];
+function toastDraw(c,i,t){
+  var e=t-toast.start,n=0;while(n<4&&e>=TOAST_AT[n+1])n++;
+  var idx=toast.row*3+TOAST_COL[n],tile=toastTile(idx);if(!tile)return false;
+  var h=S.who==="mrs"?566:650,lift=TOAST_COL[n]===1?1:0;toast.lift+=(lift-toast.lift)*(1-Math.exp(-DT/120));
+  fg.clearRect(0,0,450,800);fg.save();fg.translate(225+M.x,812);fg.rotate(M.r*.5*RAD);
+  fg.scale(1+.0025*M.b+.012*toast.lift,1+.0065*M.b+.012*toast.lift);
+  fg.drawImage(mixTo(toastMix,tile,idx,"toast"+S.who,t,75),-h/2,-h,h,h);fg.restore();
+  /* the cut-out stops at the top of its tile: melt that edge away instead of showing a hard line */
+  var top=812-h,melt=fg.createLinearGradient(0,top-6,0,top+70);melt.addColorStop(0,"rgba(0,0,0,1)");melt.addColorStop(1,"rgba(0,0,0,0)");
+  fg.globalCompositeOperation="destination-out";fg.fillStyle=melt;fg.fillRect(0,top-12,450,84);fg.globalCompositeOperation="source-over";
+  relight(i,t,1);c.drawImage(figures,0,0);return true;
+}
+/* a prop picture beside whoever is talking: top right, clear of every face, about three seconds */
+function propDraw(c,t){
+  var e=t-prop.start;if(e>=prop.ms||!prop.img){if(e>=prop.ms)prop=null;return}
+  var a=ease(e/260)*ease((prop.ms-e)/320),pop=1+.16*Math.pow(1-Math.min(1,e/420),3)*Math.sin(Math.min(1,e/420)*Math.PI*1.5);
+  var im=prop.img,k=132/Math.max(im.width,im.height),w=im.width*k*pop,h=im.height*k*pop,x=352,y=196+3*Math.sin(t*.0031);
+  c.save();c.globalAlpha=a*.5;var g=c.createRadialGradient(x,y,10,x,y,96);g.addColorStop(0,"rgba(255,226,160,.75)");g.addColorStop(.6,"rgba(255,190,90,.18)");g.addColorStop(1,"rgba(255,190,90,0)");
+  c.globalCompositeOperation="screen";c.fillStyle=g;c.fillRect(x-96,y-96,192,192);
+  c.globalCompositeOperation="source-over";c.globalAlpha=a;c.shadowColor="rgba(0,0,0,.55)";c.shadowBlur=14;c.shadowOffsetY=5;
+  c.translate(x,y);c.rotate(.05*Math.sin(t*.0017));c.drawImage(im,-w/2,-h/2,w,h);c.restore();
+}
 function portrait(c,i,t,sway,beat){
   if(S.who==="operator")return;
+  if(toast&&toastDraw(c,i,t))return;
   if(S.who==="mrs"){
     /* whole-frame character, composed in render(): she breathes from the bottom edge (which stays off screen) */
     var h=554,grow=.004*M.talk+beat*.0145+M.kick+.011*M.say;
@@ -522,6 +614,7 @@ function render(t){
     if(done.name==="Spiked eggnog"&&S.tier>=2&&S.who==="rusty")sips=Math.min(3,sips+1);
     if(done.cb)try{done.cb(true)}catch(e){}
   }
+  if(toast&&t-toast.start>=TOAST_AT[5]){var td=toast;toast=null;snapshot(260,t);if(td.cb)try{td.cb(true)}catch(e){}}
   var elf=S.who==="rusty",k=S.intensity;
   var r=t<until?reaction:S.personality,level=t-lastLevel<160?external:0,age=t-since;
   amp+=(level-amp)*(1-Math.exp(-DT/(level>amp?31:74)));
@@ -561,7 +654,16 @@ function render(t){
     ctx.globalAlpha=1;ctx.globalCompositeOperation="copy";
     ctx.drawImage(mixTo(faceMix,a[b],b,"mrs",t,70,MRS_DX[b],MRS_DY[b]),0,0);
     ctx.globalCompositeOperation="source-atop";
-    if(b!==5&&b!==6){
+    if(faces.mrs&&b!==5&&b!==6){
+      /* locked-head art: her lips close on an open-mouthed head, then the spoken shape and her eyes go on top */
+      var Fm=FACE.mrs,vm=visemeNow(t,talking);eyesNow(t,talking,b===0||b===2);
+      if(b!==0&&b!==7)mrsPart(b,0,closing);
+      mrsFace(b,mixTo(visMix,facePart("mrs",0,vm),vm,"mrs",t,34),Fm.mx,Fm.my,closing);
+      if(b<3){
+        mrsFace(b,facePart("mrs",1,gaze.k),Fm.ex,Fm.ey,gaze.a);mrsFace(b,facePart("mrs",1,6),Fm.ex,Fm.ey,browA*.75);
+        mrsFace(b,facePart("mrs",1,5),Fm.ex,Fm.ey,shut);
+      }
+    }else if(b!==5&&b!==6){
       /* on an open-mouthed head her lips close for speech, then open again through her own smile */
       var own=b===2&&midShape===2;
       if(b!==0&&b!==7)mrsPart(b,0,closing*(own?1-wMid:1));
@@ -576,10 +678,21 @@ function render(t){
   if(S.who==="rudolph"){deerState.r=r;deerState.age=age;deerState.blink=blink;show(t,0,0);return}
   /* the face: pose, mouth and eyes each ease to their target, so nothing snaps */
   ctx.globalAlpha=1;ctx.drawImage(mixTo(faceMix,a[pose],pose,S.who,t,60),0,0);
-  if(!laugh&&pose!==8&&pose!==6)feature(a[1],"blink",elf,drunk?Math.max(shut,ease((Math.sin(t*.0028)-.9)/.07)):shut);
+  var F=FACE[S.who],nf=faces[S.who],lids=drunk?Math.max(shut,ease((Math.sin(t*.0028)-.9)/.07)):shut;
+  if(nf&&!laugh&&pose!==8&&pose!==6){
+    /* locked-head eyes: a glance, the brows on loud syllables, then the lids */
+    eyesNow(t,talking,pose===0||pose===2);
+    ctx.globalAlpha=gaze.a;if(gaze.a>.01)ctx.drawImage(facePart(S.who,1,gaze.k),F.ex,F.ey);
+    ctx.globalAlpha=browA*.8;if(browA>.01)ctx.drawImage(facePart(S.who,1,6),F.ex,F.ey);
+    ctx.globalAlpha=lids>1?1:lids;if(lids>.01)ctx.drawImage(facePart(S.who,1,5),F.ex,F.ey);ctx.globalAlpha=1;
+  }else if(!laugh&&pose!==8&&pose!==6)feature(a[1],"blink",elf,lids);
   var mouth=laugh?(beat>.36?5:4):talking?0:pose;
   ctx.drawImage(mixTo(mouthMix,layer(a[mouth],"mouth",elf),mouth,S.who,t,laugh?30:60),0,0);
-  if(!laugh){feature(a[midShape],"mouth",elf,wMid);feature(a[3],"mouth",elf,wWide)}
+  if(!laugh&&nf){
+    /* the spoken mouth shape, dissolving from one to the next, over the resting mouth */
+    var vk=visemeNow(t,talking);ctx.globalAlpha=closing>1?1:closing;
+    if(closing>.01)ctx.drawImage(mixTo(visMix,facePart(S.who,0,vk),vk,S.who,t,34),F.mx,F.my);ctx.globalAlpha=1;
+  }else if(!laugh){feature(a[midShape],"mouth",elf,wMid);feature(a[3],"mouth",elf,wWide)}
   if(r==="Cheeky"&&shut<.05)feature(a[1],"wink",elf,ease((Math.sin(t*.003)-.965)/.025));
   var sway=drunk?(r==="Drunk"?3:1.5)*Math.sin(t*.0027)*k:0;
   show(t,sway,beat*k);
@@ -591,6 +704,7 @@ function show(t,sway,beat){
   if(zoom){var z=1+.034*Math.pow(1-zq,3);sc.save();sc.translate(225,330);sc.scale(z,z);sc.translate(-225,-330)}
   paint(t,sway,beat);
   if(zoom)sc.restore();
+  if(prop)propDraw(sc,t);
   var q=(t-fadeAt)/fadeMs;
   if(q<1){sc.globalAlpha=1-ease(q);sc.drawImage(xfade,0,0);sc.globalAlpha=1}
 }
@@ -601,7 +715,9 @@ function setWho(who,snap){
   if(CAST.indexOf(who)<0||who===S.who)return false;
   if(snap!==false&&screen&&art[S.who]&&snapshot(300)){zoomAt=fadeAt;holding=fadeAt}
   if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
-  S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";mouthOpen=0;closing=0;flyAt=-1e9;loadFor(who);snackSheets().forEach(need);refresh(false);return true;
+  if(toast){var tc=toast.cb;toast=null;if(tc)try{tc(false)}catch(e){}}
+  prop=null;vis=0;visNow=0;visAt=-1e9;gaze.on=false;gaze.a=0;browA=0;turnK=0;turnNext=0;
+  S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";mouthOpen=0;closing=0;flyAt=-1e9;loadFor(who);snackSheets().forEach(need);toastSheets().forEach(need);refresh(false);return true;
 }
 var NP={
   rooms:ROOMS.slice(),
@@ -615,7 +731,7 @@ var NP={
   setup:function(o){
     o=o||{};
     if(CAST.indexOf(o.character)>=0&&o.character!==S.who)setWho(o.character,false);
-    if(o.tier!==undefined){var tr=Math.round(clamp(o.tier,-1,3,-1));if(tr!==S.tier){S.tier=tr;sips=0;snack=null}}
+    if(o.tier!==undefined){var tr=Math.round(clamp(o.tier,-1,3,-1));if(tr!==S.tier){var wasAdult=S.tier>=2;S.tier=tr;sips=0;snack=null;if(wasAdult&&tr<2)dropAdult()}}
     if(o.location!==undefined){var l=o.location;if(typeof l==="string")l=ROOMS.indexOf(l);l=Math.round(clamp(l,0,8,0));if(l!==S.location&&running&&startAt)snapshot(420);S.location=l}
     if(o.intensity!==undefined)S.intensity=clamp(o.intensity,.1,1,.74);
     if(o.ambience!==undefined)S.ambience=clamp(o.ambience,0,1,.75);
@@ -623,11 +739,11 @@ var NP={
     if(o.fps!==undefined)S.fps=Math.round(clamp(o.fps,15,60,30));
     refresh(false);
     if(typeof o.personality==="string"&&baselines().indexOf(o.personality)>=0)S.personality=o.personality;
-    snackSheets().forEach(need);
+    snackSheets().forEach(need);toastSheets().forEach(need);
     return NP.options();
   },
   character:function(who){return setWho(who)},
-  options:function(){return {character:S.who,tier:S.tier,personality:S.personality,allowed:allowed.slice(),actions:menu(),sips:sips,location:ROOMS[S.location],locationIndex:S.location,baseline:baselines(),sky:SKY.indexOf(S.location)>=0}},
+  options:function(){return {character:S.who,tier:S.tier,personality:S.personality,allowed:allowed.slice(),actions:menu(),toasts:toastMenu(),sips:sips,location:ROOMS[S.location],locationIndex:S.location,baseline:baselines(),sky:SKY.indexOf(S.location)>=0}},
   start:function(){startAt=now();rareAt=startAt+20000+Math.random()*30000;NP.resume()},
   pause:function(){running=false;cancelAnimationFrame(raf)},
   resume:function(){if(running||!sc)return;running=true;lastDraw=0;raf=requestAnimationFrame(frame)},
@@ -644,6 +760,24 @@ var NP={
     if(S.who==="santa"&&!art.cookies)return false;
     reaction="";until=0;if(running)snapshot(240);snack={name:name,start:now(),row:menu().indexOf(name),cb:cb};return true;
   },
+  /* the mouth shape of the letter being spoken now (0 to 8, see above) */
+  viseme:function(id,k){if(id===turn&&id>closed){k=Math.round(+k);if(k>=0&&k<=8){vis=k;visAt=now()}}},
+  /* a toast by whoever is on screen. name is one of options().toasts, which already leaves out alcohol on kids' calls */
+  toast:function(id,name,cb){
+    var row=toastMenu().indexOf(name);
+    if(id!==turn||id<=closed||row<0||toast||snack||!toastTile(row*3))return false;
+    reaction="";until=0;if(running)snapshot(240);toast={name:name,row:row,start:now(),cb:cb,lift:0};return true;
+  },
+  /* show one prop picture. path is "props/<id>" or "adult/props/<id>" from the page's fixed list, never from the model */
+  prop:function(path,ms){
+    path=String(path||"");if(!/^(adult\/)?props\/[a-z0-9-]{1,40}$/.test(path))return false;
+    var adult=path.indexOf("adult/")===0;if(adult&&S.tier<2)return false;
+    if(prop&&now()-prop.start<prop.ms)return false;
+    var mine=prop={img:null,adult:adult,start:now(),ms:Math.round(clamp(ms,1500,6000,3200))};
+    loadImg(path).then(function(img){if(prop!==mine)return;if(!img||(adult&&S.tier<2)){prop=null;return}mine.img=img;mine.start=now()});
+    return true;
+  },
+  propOff:function(){prop=null},
   retro:function(id){return id===turn&&id>closed?memory():false},
   /* Rudolph flies a lap of the room and lands back in place. Only while he is the one on screen. Returns the
      length in ms, or false. Optional full-body flying art (northpole/rudolph-fly.webp, four 512 px frames in a
@@ -660,11 +794,12 @@ var NP={
   onstar:null,
   glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
   interrupt:function(){
-    closed=turn;until=0;reaction="";external=0;
+    closed=turn;until=0;reaction="";external=0;vis=0;visNow=0;visAt=-1e9;prop=null;
+    if(toast){if(running)snapshot(220);var tc=toast.cb;toast=null;if(tc)try{tc(false)}catch(e){}}
     if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   },
   end:function(){NOSE.want=0;NOSE.flashAt=-1e9;
-    NP.interrupt();sips=0;storyUsed=[];startAt=0;
+    NP.interrupt();sips=0;storyUsed=[];startAt=0;flyAt=-1e9;NP.onland=null;turnK=0;
     NP.pause();
     if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
   },

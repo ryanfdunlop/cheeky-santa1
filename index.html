@@ -433,6 +433,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   </form>
 </main>
 
+<div class="eve" id="eve" hidden>
+  <canvas id="eveCanvas" width="720" height="1280" aria-hidden="true"></canvas>
+  <p class="evesub" id="eveSub" aria-live="polite"></p>
+  <div class="eveacts"><button type="button" id="eveSkip">Skip to Mrs. Claus</button><button type="button" id="eveEnd">Hang up</button></div>
+</div>
 <div class="sheet" id="sheet" hidden>
   <div class="sheetin" role="dialog" aria-labelledby="sheetTitle">
     <h2 id="sheetTitle">Settings</h2>
@@ -468,6 +473,15 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         <option value="300">5 minutes</option>
         <option value="600">10 minutes</option>
       </select>
+    </div>
+    <div class="evebox"><h3 id="eveLbl">Christmas Eve</h3>
+      <div class="opts" role="group" aria-labelledby="eveLbl">
+        <button type="button" data-e="off" aria-pressed="true">Off</button>
+        <button type="button" data-e="soon" aria-pressed="false">Leaving soon</button>
+        <button type="button" data-e="air" aria-pressed="false">In the air</button>
+      </div>
+      <p class="hint" id="eveHint"></p>
+      <button type="button" class="wide" id="eveReplay" hidden>Play the sleigh flyby again</button>
     </div>
     <div><h3 id="sfxLbl">Sound effects</h3>
       <div class="row">
@@ -544,6 +558,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </div>
 <style>
 .hint{margin:6px 0 0;font-size:13px;opacity:.85}
+.evebox .wide{margin-top:8px}
+.eve{position:fixed;inset:0;z-index:55;background:#080e1c;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.eve[hidden]{display:none}
+.eve canvas{display:block;width:min(100vw,56.25dvh);height:auto;max-height:100dvh;aspect-ratio:9/16;background:#0a1630}
+.evesub{position:absolute;left:5%;right:5%;bottom:17%;margin:0;text-align:center;color:#fff2d5;font:800 clamp(20px,5.6vw,30px)/1.25 var(--font-body);text-shadow:0 2px 10px #000,0 0 3px #000;min-height:2.5em}
+.eveacts{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px}
+.eveacts button{min-height:48px;padding:0 18px;border-radius:26px;border:2px solid rgba(255,242,213,.7);background:rgba(8,14,28,.6);color:#fff2d5;font:800 15px var(--font-body)}
 .wide.link{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800;text-align:center;padding:6px}
 .sel{flex:1 1 auto;min-width:0;height:48px;border-radius:10px;background:#fff;color:var(--ink);font:800 15px var(--font-body);padding:0 8px}
 .filebtn{display:flex;align-items:center;justify-content:center;margin-top:8px;font-weight:800;cursor:pointer}
@@ -665,6 +686,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
 <script src="northpole/sound.js?v=1"></script>
+<script src="northpole/eve/eve.js?v=1"></script>
 <script>
 (function(){
 "use strict";
@@ -881,7 +903,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.3";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.6";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -907,6 +929,8 @@ function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);
 function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
 V4.speaker=function(who){
   if(!v4Ready()||!who||who==="none")return;
+  /* Christmas Eve, Santa in the air: he is never shown in the room */
+  if(who==="santa"&&eveRoute("santa")!=="santa")who=V4.back&&V4.back!=="santa"?V4.back:"mrs";
   if(who!=="rudolph")V4.back=who;
   if(V4.rudT&&who===V4.back)return; /* Rudolph is mid nod: let it finish, then go back to the speaker */
   if(who===V4.np.options().character)return;
@@ -942,11 +966,83 @@ function v4NewTurn(){V4.turn++;V4.heard=false}
 /* the mouth follows the letters as the audio actually plays them (ElevenLabs alignment), so it lands on the vowels */
 function v4Char(ch){if(!v4Ready()||!conv||V4.mute)return;var c=String(ch||"").toLowerCase(),a;
   a=/[ao]/.test(c)?.85:/[eiuy]/.test(c)?.58:/[mbp]/.test(c)?0:/[fvw]/.test(c)?.22:/[a-z]/.test(c)?.36:.04;
-  V4.align=a;V4.alignAt=Date.now();if(a>.04&&!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}V4.np.level(V4.turn,a)}
+  V4.align=a;V4.alignAt=Date.now();if(a>.04&&!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}V4.np.level(V4.turn,a);
+  /* and the painted mouth takes the shape of the letter: closed, parted, EH, AH, OO, EE, F/V, L, M/B/P */
+  if(V4.np.viseme&&!/\s/.test(c))V4.np.viseme(V4.turn,/a/.test(c)?3:/e/.test(c)?2:/[iy]/.test(c)?5:/[ouw]/.test(c)?4:/[fv]/.test(c)?6:c==="l"?7:/[mbp]/.test(c)?8:/[a-z]/.test(c)?1:0)}
+
+/* ---------- prop pictures and toasts ----------
+   Props come from a fixed list (northpole/props.json, built from the art pack). Text from the call is only ever
+   matched against that list, so nothing the model says can load a picture that is not on it. The adult list and its
+   pictures are fetched only once an adult call is unlocked, and forgotten when the call ends or the audience drops. */
+var PROPS={safe:null,adult:null,loading:null,adultLoading:null,seen:{},lastAt:0,toastAt:0};
+function propIndex(list,adult){var by={},words=[];list.forEach(function(r){r.adult=adult;by[r.id.replace(/-/g," ")]=r;r.say.forEach(function(a){by[a]=r})});
+  Object.keys(by).forEach(function(a){words.push(a.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"))});words.sort(function(a,b){return b.length-a.length});
+  return {by:by,re:new RegExp("(^|[^a-z0-9])("+words.join("|")+")s?(?![a-z0-9])","gi")}}
+function propsLoad(){
+  if(!PROPS.loading)PROPS.loading=fetch("northpole/props.json").then(function(r){return r.json()}).then(function(l){PROPS.safe=propIndex(l,false)}).catch(function(){PROPS.loading=null});
+  if(V4.tier>=2&&!PROPS.adultLoading)PROPS.adultLoading=fetch("northpole/adult/props.json").then(function(r){return r.json()}).then(function(l){if(V4.tier>=2)PROPS.adult=propIndex(l,true)}).catch(function(){PROPS.adultLoading=null});
+}
+function propsDropAdult(){PROPS.adult=null;PROPS.adultLoading=null}
+/* every listed thing named in a line of text, in order: [{rec, end}] */
+function propFind(text,quietToo){
+  var out=[],t=String(text||"").toLowerCase().replace(/\u00e9/g,"e");
+  [V4.tier>=2?PROPS.adult:null,PROPS.safe].forEach(function(ix){if(!ix)return;var m;ix.re.lastIndex=0;
+    while((m=ix.re.exec(t))){var r=ix.by[m[2]];if(r&&(quietToo||!r.quiet))out.push({rec:r,end:m.index+m[0].length})}});
+  out.sort(function(a,b){return a.end-b.end});return out;
+}
+function propShow(r){
+  if(!r||!v4Ready()||!V4.np.prop||status!=="connected")return false;
+  if(r.adult&&!(V4.tier>=2))return false;   /* anything but a confirmed adult call is treated as a kids' call */
+  var now=Date.now();if(now-(PROPS.seen[r.id]||0)<30000||now-PROPS.lastAt<4500)return false;
+  if(!V4.np.prop((r.adult?"adult/":"")+"props/"+r.id,3200))return false;
+  PROPS.seen[r.id]=now;PROPS.lastAt=now;return true;
+}
+var TOAST_RE=/(^|[^a-z])(cheers|a toast|bottoms up|raise (a|your|my|our) (glass|glasses|mug|mugs|cup|cups)|clink)(?![a-z])/i;
+function toastDrink(who,text){
+  var t=String(text||"").toLowerCase(),ad=V4.tier>=2;
+  if(ad){
+    if(who==="santa"&&/tequila|shot|schnapps|sleigh fuel/.test(t))return "Tequila";
+    if(who==="mrs"){if(/champagne|bubbly|prosecco/.test(t))return "Champagne";if(/martini|polar bear|peppermint|cocktail/.test(t))return "Peppermint martini"}
+    if(who==="rusty"){if(/rum|nog/.test(t))return "Rum";if(/rusty nail|whisky|whiskey|scotch/.test(t))return "Rusty Nail"}
+  }
+  if(who==="santa"&&/milk|cookie/.test(t))return "Milk and cookie";
+  if(/cocoa|hot chocolate/.test(t)||!ad)return "Cocoa";
+  return who==="santa"?"Tequila":who==="mrs"?"Peppermint martini":"Rusty Nail";
+}
+function toastAsk(who,drink){
+  if(!v4Ready()||!V4.np.toast||["santa","mrs","rusty"].indexOf(who)<0)return false;
+  if(V4.pending||Date.now()-PROPS.toastAt<25000)return false;
+  PROPS.toastAt=Date.now();V4.pending={toast:drink,who:who,at:Date.now()};return true;
+}
+/* what the cast says is matched as the voice reaches it: [{n: letters spoken by then, rec or toast}] */
+function cueScan(){
+  var cues=[],off=0;
+  resp.segs.forEach(function(sg){
+    var nons=function(k){return sg.text.slice(0,k).replace(/\s/g,"").length};
+    propFind(sg.text,false).forEach(function(f){cues.push({n:off+nons(f.end),rec:f.rec})});
+    var m=TOAST_RE.exec(sg.text);if(m)cues.push({n:off+nons(m.index+m[0].length),toast:toastDrink(sg.who,sg.text),who:sg.who});
+    off+=sg.n;
+  });
+  cues.sort(function(a,b){return a.n-b.n});resp.cues=cues.filter(function(c){return c.n>(resp.cueDone||0)});
+}
+function cueTick(){
+  while(resp.cues&&resp.cues.length&&resp.said>=resp.cues[0].n){var c=resp.cues.shift();resp.cueDone=c.n;if(c.rec)propShow(c.rec);else toastAsk(c.who,c.toast)}
+}
 /* snack actions run in a speech pause; barge-in cancels them */
 function v4RunSnack(){
   var p=V4.pending;V4.pending=null;if(!p||!v4Ready())return;
   if(Date.now()-p.at>9000)return;
+  if(p.toast){
+    /* a toast waits for the end of the line, then plays on whoever proposed it */
+    var np=V4.np,tries=0;if(p.who!==np.options().character){V4.back=p.who;np.character(p.who)}
+    (function go(){setTimeout(function(){
+      if(!v4Ready()||status!=="connected"||np.options().character!==p.who)return;
+      var list=np.options().toasts||[],name=list.indexOf(p.toast)>=0?p.toast:list[0];
+      np.cue(V4.turn,"Listening",200);
+      if(name&&!np.toast(V4.turn,name)&&++tries<3)go();   /* the picture may still be loading */
+    },tries?800:280)})();
+    return;
+  }
   var who=p.item==="Gingerbread"?"santa":p.item==="Spiked eggnog"?"rusty":p.who;
   if(who&&who!==V4.np.options().character)V4.np.character(who);
   setTimeout(function(){
@@ -956,18 +1052,20 @@ function v4RunSnack(){
     if(!ok)V4.np.character(V4.back||"santa");
   },280);
 }
-function v4Interrupt(){V4.pending=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
+function v4Interrupt(){V4.pending=null;resp.cues=[];if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
 function v4CallStart(){
   if(!v4Ready())return;
-  V4.gags=[];V4.turn++;V4.heard=false;
-  var o=v4Settings();o.fps=30;o.character=from;V4.np.setup(o);V4.back=from==="operator"?"santa":from;
+  V4.gags=[];V4.turn++;V4.heard=false;PROPS.seen={};PROPS.lastAt=0;PROPS.toastAt=0;propsLoad();
+  var o=v4Settings();o.fps=30;o.character=from;V4.np.setup(o);V4.back=from==="operator"?(eveSet()==="air"?"mrs":"santa"):from;
   v4Poll();
 }
 function v4CallEnd(){
   try{memSave()}catch(e){}
+  if(!EVE.busy){EVE.note="";if(EVE.swap){from=EVE.swap;EVE.swap=null}}
   clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
   /* clear adult session state: back to the stored (never adult) audience */
-  V4.tier=v4Tier();syncAud();
+  V4.tier=v4Tier();syncAud();propsDropAdult();resp.cues=[];
+  if(V4.np&&V4.np.propOff)V4.np.propOff();
   if(!V4.np)return;
   V4.np.end();
   pickRoom();
@@ -999,6 +1097,21 @@ function v4Tools(){
       var who=String((p&&p.character)||"").toLowerCase().indexOf("rusty")>=0?"rusty":"santa";
       V4.pending={item:item,who:who,at:Date.now()};
       return "ok, it plays in the next pause";
+    },
+    /* a toast: the named character raises a drink and sips. Alcohol only exists on a confirmed adult call. */
+    cheers:function(p){
+      if(!v4Ready())return "No painted cast on this call.";
+      var who=String((p&&p.character)||"").toLowerCase();who=who.indexOf("mrs")>=0?"mrs":who.indexOf("rusty")>=0?"rusty":who.indexOf("santa")>=0?"santa":V4.back;
+      if(["santa","mrs","rusty"].indexOf(who)<0)return "Only Santa, Mrs. Claus or Rusty can raise a glass.";
+      var drink=toastDrink(who,String((p&&(p.drink||p.item))||""));
+      return toastAsk(who,drink)?"ok, "+drink+" plays in the next pause":"Busy, or there was a toast a moment ago.";
+    },
+    /* show one picture from the fixed list. item is an id or a plain name; anything else is refused. */
+    show_prop:function(p){
+      if(!v4Ready())return "No painted cast on this call.";
+      var f=propFind(String((p&&(p.item||p.id||p.name))||"").replace(/[-_]/g," "),true)[0];
+      if(!f)return "No picture of that. Just describe it.";
+      return propShow(f.rec)?"ok, showing "+f.rec.id:"Not now: it was shown a moment ago or another picture is up.";
     }
   };
 }
@@ -1006,7 +1119,7 @@ function v4Context(){
   var a=audOf(V4.tier);
   if(!V4.on)return " "+a.brief;
   var room=ROOMS[V4.room]||ROOMS[0];
-  return " "+a.brief+" WHO IS WHERE: "+(SCENE[V4.room]||SCENE[0])+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking."+(V4.tier<2?" Do not use Spiked eggnog.":"");
+  return " "+a.brief+" WHO IS WHERE: "+(SCENE[V4.room]||SCENE[0])+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking. PICTURES: when a gift, toy, game or treat is named plainly, a small picture of it may pop up beside whoever is talking. Talk about gifts as wishes and ideas, never promise that a particular gift will arrive. TOASTS: when Santa, Mrs. Claus or Rusty says cheers or proposes a toast, the caller sees them raise "+(V4.tier>=2?"their drink":"a mug of cocoa (Santa may have milk and a cookie instead)")+" and take a sip. Keep toasts rare and never pressure anyone to drink."+(V4.tier<2?" Do not use Spiked eggnog.":"");
 }
 function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"You can change this any time, even during a call."}
 function syncV4(){
@@ -1027,8 +1140,8 @@ function silentMic(on){try{var md=navigator.mediaDevices;if(!md)return false;if(
 var micMode=store.get("mic2","open"),micLive=false;
 var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
-function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
-function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
+function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1;resp.cues=[];resp.cueDone=0}
+function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);eveWatch(raw);try{cueScan()}catch(e){}if(resp.seg>=0)showSeg(resp.seg,true)}
 function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who);snd("speaker",s.who)}}
 function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
 
@@ -1040,7 +1153,7 @@ function onAlign(a){
       if(!/\s/.test(ch))resp.said++;
       var who=curWho();
       Object.keys(CH).forEach(function(k){if(k!==who)setMouth(k,0)});
-      setMouth(who,viseme(ch));wiggle(who);v4Char(ch);
+      setMouth(who,viseme(ch));wiggle(who);v4Char(ch);cueTick();
       var si=whoAt(resp.segs,resp.said);if(si>=0)showSeg(si);
     },st[i]||0));
   });
@@ -1085,19 +1198,88 @@ function syncFrom(again){
   if(status==="idle")caption("none",again?"Call ended. Tap "+(op?"Call again":"Call back")+" to ring the North Pole again.":op?"Tap Call to ring the North Pole switchboard.":f.name+" is calling. Tap Answer to pick up.");
 }
 document.querySelectorAll(".who-pick button").forEach(function(b){b.addEventListener("click",function(){if(status!=="idle")return;from=this.dataset.c;store.set("from",from);syncFrom(false)})});
+/* ---------- Christmas Eve ----------
+   Settings > Christmas Eve, off by default, remembered on this phone, no calendar lock.
+   "Leaving soon": Santa still answers, but he is about to set off and says so.
+   "In the air": Santa is out delivering. The first call to Santa shows his sleigh crossing the sky with his own
+   recorded voice over the radio, then hands over once to Mrs. Claus in her kitchen. After that the flyby is
+   remembered (northpole/eve/eve.js), Santa is hidden and anything meant for him goes to Mrs. Claus, until
+   "Play the sleigh flyby again" or the switch is turned off. Every pick, Call back and transfer goes through eveRoute. */
+var EVE={mode:null,busy:false,note:"",swap:null,pass:false,guard:false,token:0,subT:[],voice:null,scene:null};
+var EVE_LINE="northpole/eve/santa-line.mp3";
+var EVE_SUBS=[[0,"Listen for the bells..."],[1.8,"Ho, ho, ho!"],[3.4,"Hi kids!"],[4.7,"Merry Christmas!"],[6.4,"I'm on my way to your home tonight."],[9,"I can't talk right now."],[10.8,"I'll patch you through to Mrs. Claus."],[13.5,"Merry Christmas!"],[15.3,""]];
+function eveSet(){var v=store.get("eve","off");return v==="soon"||v==="air"?v:"off"}
+function eveMode(){if(!EVE.mode&&window.createEveMode){try{EVE.mode=window.createEveMode("household")}catch(e){}}return EVE.mode}
+function eveRoute(id){if(eveSet()!=="air")return id;var m=eveMode();return m?m.route(id):id}
+function eveToday(){try{var p=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto",month:"numeric",day:"numeric"}).formatToParts(new Date()),o={};p.forEach(function(x){o[x.type]=x.value});return o.month==="12"&&o.day==="24"}catch(e){return false}}
+function eveScene(){if(!EVE.scene)EVE.scene=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/eve/scene.js?v=1";sc.onload=function(){res(true)};sc.onerror=function(){EVE.scene=null;res(false)};document.head.appendChild(sc)});return EVE.scene}
+function eveSync(){
+  var v=eveSet(),m=eveMode(),seen=false;
+  if(m){if(v==="air"&&m.state()==="off")m.enabled(true);if(v!=="air"&&m.state()!=="off")m.enabled(false);seen=v==="air"&&m.state()==="seen"}
+  document.querySelectorAll(".evebox [data-e]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.e===v))});
+  $("eveReplay").hidden=v!=="air";
+  $("eveHint").textContent=v==="soon"?"Santa still answers, but the sleigh is packed and he has to leave soon to deliver the presents.":
+    v==="air"?(seen?"The sleigh has flown past on this phone. Santa is out delivering, so his calls go to Mrs. Claus. Rusty and Rudolph still answer.":"Santa is already in the sky. The next call to Santa shows his sleigh flying past, then Mrs. Claus takes the call. It plays once on this phone."):
+    "Normal calls."+(eveToday()?" It is Christmas Eve today: pick one of these for tonight.":"");
+  var card=document.querySelector('#lobby .card[data-c="santa"]'),pick=document.querySelector('.who-pick [data-c="santa"]');
+  if(card){card.hidden=seen;var sub=card.querySelector(".plate span");if(sub)sub.textContent=v==="air"?"On his sleigh tonight":v==="soon"?"Leaving soon":"Jolly old elf"}
+  if(pick)pick.hidden=seen;
+  if(v==="air"){eveScene();if(EVE.voice===null){EVE.voice="";fetch(EVE_LINE,{method:"HEAD"}).then(function(r){if(r.ok)EVE.voice=EVE_LINE}).catch(function(){})}}
+}
+function eveContext(){
+  var v=eveSet();if(v==="off")return "";
+  if(v==="soon")return " CHRISTMAS EVE, EARLY EVENING: tonight is the big night and Santa is about to leave to deliver presents. The sleigh is packed and the reindeer are stamping outside. Santa is thrilled and a little rushed: he says early on that he has to go soon, keeps his turns short, and after a few minutes says a warm goodbye because the children of the world are waiting. The others are helping him out the door.";
+  var ready=eveRoute("santa")==="flyby";
+  return " CHRISTMAS EVE, SANTA IS IN THE AIR: Santa is out in the sleigh delivering presents and cannot come to the phone. Nobody speaks as Santa on this call. Mrs. Claus, Rusty and Rudolph are still here."+(ready?" If the caller asks for Santa, say one short line that you will try the sleigh radio, then write exactly <Santa>sleigh radio</Santa> and stop.":" If the caller asks for Santa, explain warmly that he is out delivering and that his sleigh went by a little while ago with a red light out in front, then carry on yourself. Never transfer to Santa.");
+}
+function eveSubs(on){EVE.subT.forEach(clearTimeout);EVE.subT=[];$("eveSub").textContent="";if(!on)return;
+  EVE_SUBS.forEach(function(x){EVE.subT.push(setTimeout(function(){$("eveSub").textContent=x[1]},x[0]*1000))})}
+function eveClose(){eveSubs(false);$("eve").hidden=true}
+/* the single handoff: the call goes to Mrs. Claus in her kitchen, through the normal call start */
+function eveHand(id,note){
+  EVE.busy=false;EVE.note=note;if(from!==id){if(!EVE.swap)EVE.swap=from;from=id;syncFrom(false)}
+  V4.room=2;EVE.pass=true;eveSync();snd("speaker",id);startCall();
+}
+function eveFlyby(){
+  var m=eveMode();
+  if(!m||!window.EveScene){eveScene();eveHand("mrs","out");return}   /* sleigh art not here yet: Mrs. Claus answers, the flyby stays ready */
+  EVE.busy=true;var tk=++EVE.token;
+  lobby(null);wakeOn(true);$("callover").style.display="none";$("eve").hidden=false;eveSubs(true);
+  function done(id){if(tk!==EVE.token)return;EVE.token++;eveClose();eveHand(id||"mrs",m.state()==="seen"?"flyby":"out")}
+  m.play({canvas:$("eveCanvas"),root:"northpole/eve/",voice:EVE.voice||undefined,transfer:done,onError:function(){}}).then(function(ok){if(!ok)done("mrs")},function(){done("mrs")});
+}
+function eveStop(){   /* hang up during the flyby: nothing is handed over and the flyby stays ready */
+  EVE.token++;var m=eveMode();if(m)m.cancel();eveClose();EVE.busy=false;wakeOn(false);
+  if(EVE.swap){from=EVE.swap;EVE.swap=null}$("callover").style.display="";syncFrom(false);lobby("pick");
+}
+/* during a call: if the cast puts Santa on while he is in the air, the call pauses for the flyby, then Mrs. Claus rings back */
+function eveWatch(raw){
+  if(EVE.guard||status!=="connected"||eveSet()!=="air"||!/<\s*santa\s*>/i.test(raw||""))return;
+  EVE.guard=true;
+  if(eveRoute("santa")!=="flyby"){ctx("(Santa is out delivering presents and cannot speak. Mrs. Claus takes over right now and explains warmly.)");return}
+  var c=conv;EVE.busy=true;CALLS++;try{if(c&&c.setVolume)c.setVolume({volume:0})}catch(e){}
+  conv=null;status="idle";micLive=false;glowStop();clearTimers();restAll();v4CallEnd();micUI();stopTimer("Sleigh radio...");snd("end");
+  try{if(c)c.endSession()}catch(e){}
+  eveFlyby();
+}
+var CALLS=0;
 function cleanName(){return $("nameBox").value.trim().replace(/[<>\[\]{}]/g,"").slice(0,24)}
 function opening(){
   var n=cleanName(),kid=V4.tier<=0,hi=n?" "+n:"";
   switch(from){
-    case "mrs":return "<MrsClaus>Hello"+hi+", dear! It's Mrs. Claus. Santa is hiding from me in the kitchen, so I thought I'd ring you myself.</MrsClaus>";
+    case "mrs":if(EVE.note==="flyby")return "<MrsClaus>Did you see that little red light? Rudolph was leading the way! Now, who's going to help me count these cookies?</MrsClaus>";
+      if(EVE.note==="out"||eveSet()==="air")return "<MrsClaus>Hello"+hi+", dear! It's Mrs. Claus. Santa is out in the sleigh delivering presents tonight, so you get me. Now, who's going to help me count these cookies?</MrsClaus>";
+      return "<MrsClaus>Hello"+hi+", dear! It's Mrs. Claus. Santa is hiding from me in the kitchen, so I thought I'd ring you myself.</MrsClaus>";
     case "rusty":return kid?"<Rusty>Uh, hi"+hi+". It's Rusty, from the workshop. Don't tell Santa I'm using his phone, okay?</Rusty>":"<Rusty>"+(n||"Hey")+"! It's Rusty. Santa's busy, so you get me. Lucky you.</Rusty>";
     case "rudolph":return "<Rudolph>Um, hi"+hi+". It's, uh, Rudolph. I'm not really supposed to use the phone.</Rudolph>";
-    case "operator":return "<Operator>Hi"+(n?" "+n:"")+", this is Twinkle, North Pole operator! Merry Christmas, sweetie. How may I direct your call? I've got Santa, if he's not in the cookies again, Mrs. Claus, fresh out of the oven, Rudolph, he's a little shy, or his elf Rusty, if you dare.</Operator>";
-    default:return kid?"Ho ho ho! Hello"+hi+"! It's Santa, calling all the way from the North Pole. How are you today?":"[laughs] Ho ho ho!"+(n?" "+n+"!":"")+" Is that really you? My goodness, you have grown so much since we last spoke. What on earth have they been feeding you?";
+    case "operator":if(eveSet()==="air")return "<Operator>Hi"+(n?" "+n:"")+", this is Twinkle, North Pole operator! Merry Christmas Eve, sweetie. Santa is out in the sleigh tonight, "+(eveRoute("santa")==="flyby"?"but I can try his sleigh radio. Or":"so")+" I've got Mrs. Claus, fresh out of the oven, Rudolph, he's a little shy, or his elf Rusty, if you dare. How may I direct your call?</Operator>";
+      return "<Operator>Hi"+(n?" "+n:"")+", this is Twinkle, North Pole operator! Merry Christmas, sweetie. How may I direct your call? I've got Santa, if he's not in the cookies again, Mrs. Claus, fresh out of the oven, Rudolph, he's a little shy, or his elf Rusty, if you dare.</Operator>";
+    default:if(eveSet()==="soon")return "Ho ho ho! Hello"+hi+"! It's Santa! You caught me just in time. The sleigh is nearly packed and I have to leave soon, so tell me quick: how are you tonight?";
+      return kid?"Ho ho ho! Hello"+hi+"! It's Santa, calling all the way from the North Pole. How are you today?":"[laughs] Ho ho ho!"+(n?" "+n+"!":"")+" Is that really you? My goodness, you have grown so much since we last spoke. What on earth have they been feeding you?";
   }
 }
 function fromLine(){return from==="operator"?" WHO STARTS: the caller rang the North Pole switchboard, so Twinkle the operator answered and will put them through.":" WHO STARTS: "+FROM[from].name+" placed this call and leads it at first."}
-function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()+fromLine()+memContext()}
+function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()+eveContext()+fromLine()+memContext()}
 function effLevel(){return V4.tier<=0?"mild":level}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
 function ctx(t){try{if(conv&&status==="connected")conv.sendContextualUpdate(t)}catch(e){}}
@@ -1108,7 +1290,7 @@ var sayQ=Promise.resolve();
 function sayPhone(segs){
   if(!("speechSynthesis" in window)){segs.forEach(function(s){caption(s.who,s.text)});return}
   segs.forEach(function(s){sayQ=sayQ.then(function(){return new Promise(function(res){
-    caption(s.who,s.text);V4.speaker(s.who);if(v4Ready()){v4NewTurn()}var u=new SpeechSynthesisUtterance(s.text),v=VO[s.who]||VO.santa,iv=null,t0=0;
+    caption(s.who,s.text);V4.speaker(s.who);if(v4Ready()){v4NewTurn();var pf=propFind(s.text,false)[0];if(pf)propShow(pf.rec)}var u=new SpeechSynthesisUtterance(s.text),v=VO[s.who]||VO.santa,iv=null,t0=0;
     u.pitch=v.pitch;u.rate=v.rate;
     u.onstart=function(){t0=performance.now();iv=setInterval(function(){var pos=Math.floor((performance.now()-t0)/1000*13.5*v.rate),sh=viseme(s.text.charAt(pos));setMouth(s.who,sh);wiggle(s.who);if(v4Ready()){if(!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}V4.np.level(V4.turn,[0,.3,.5,.8,.5][sh])}},45)};
     function done(){clearInterval(iv);setMouth(s.who,0);res()}
@@ -1129,18 +1311,26 @@ async function startCall(){
   var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
+  if(EVE.busy)return;
+  if(!startCall.retry&&!EVE.pass){
+    /* Christmas Eve: every way of reaching Santa is routed here first */
+    var er=eveRoute(from);
+    if(er==="flyby"){eveFlyby();return}
+    if(er!==from){EVE.swap=from;from=er;EVE.note="out";V4.room=2;syncFrom(false)}
+  }
+  EVE.pass=false;EVE.guard=false;var callId=++CALLS;
   if(status==="idle"&&!conv&&!startCall.retry){if(noMic)silentMic(false);noMic=false;textOnly=false}if(!startCall.retry)voiceNote("");lobby(null);wakeOn(true);startCall.retry=false;
   status="connecting";if(from==="operator")snd("dial");curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}if(/fly/.test(a))return rudFly()?"Rudolph is flying around the room right now":"Rudolph can't take off right now, he stays put";a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
-      rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
+      rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)},cheers:function(p){return v4Tools().cheers(p)},show_prop:function(p){return v4Tools().show_prop(p)}},
     onConnect:function(){status="connected";memStart();v4CallStart();snd("answer");snd("room",sndRoom(),from==="operator");startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
       if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
       if(textOnly)voiceNote("Robot voice: the real cast voices could not start here. Typing works.");else if(noMic)voiceNote("Your mic is blocked in this browser, so type to talk. The real voices still play.");
       setMic(micMode==="open");sendCtx()},
-    onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
+    onDisconnect:function(d){if(callId!==CALLS)return;var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
       $("tLine").textContent="hung up";stopTimer("Call ended");showOver(true);
       if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call back to ring him again.")}},
     onError:function(msg){var w=explain(msg);if(w!=="mic")caption("none",w)},
@@ -1148,7 +1338,7 @@ async function startCall(){
     onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
     onMessage:function(m){
       if(!m)return;
-      if(m.source==="user"){memNote("you",m.message);if(GLOW_ASK.test(m.message||""))setTimeout(glowShow,1200);$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
+      if(m.source==="user"){memNote("you",m.message);var wish=propFind(m.message,false)[0];if(wish)setTimeout(function(){propShow(wish.rec)},700);if(GLOW_ASK.test(m.message||""))setTimeout(glowShow,1200);$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
       if(m.source==="ai"){
         memNote("cast",m.message);fireRud(m.message);
         if(textOnly){var s=segments(m.message||"");sayPhone(s);return}
@@ -1225,8 +1415,15 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 /* keep the screen awake during a call */
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
+document.querySelectorAll(".evebox [data-e]").forEach(function(b){b.addEventListener("click",function(){
+  if(status!=="idle"||EVE.busy){$("eveHint").textContent="Change this when you are not on a call.";return}
+  store.set("eve",this.dataset.e);eveSync()})});
+$("eveReplay").addEventListener("click",function(){if(status!=="idle"||EVE.busy)return;var m=eveMode();if(m)m.replay();eveSync();$("eveHint").textContent="Ready. The next call to Santa shows the sleigh again."});
+$("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()});
+$("eveEnd").addEventListener("click",eveStop);
+eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14h";
+var BUILD="2026-12-14-eve-h";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
@@ -1299,14 +1496,14 @@ $("audSel").addEventListener("change",function(){
   if(t>=2){V4.want=t;$("adultCode").hidden=false;$("adultCode").value="";
     $("adultQ").textContent=(t===3?"Adults Only X.":"18+ After hours.")+" Everyone on this call must be 18 or older. Enter the passcode.";
     $("adultYes").textContent="Unlock";$("adultOk").hidden=false;setTimeout(function(){$("adultCode").focus()},50);return}
-  V4.tier=t;store.set("aud",String(t));syncAud();if(V4.np)V4.np.setup({tier:V4.tier});audChanged();
+  V4.tier=t;store.set("aud",String(t));syncAud();propsDropAdult();if(V4.pending&&V4.pending.toast)V4.pending=null;if(V4.np)V4.np.setup({tier:V4.tier});audChanged();
 });
 /* switching mid-call: the cast hears about it at once */
 function audChanged(){if(status==="connected"){sendCtx();ctx("(The audience setting just changed. From now on follow the new AUDIENCE rule above, smoothly, without announcing a setting.)")}}
 $("adultNo").addEventListener("click",function(){$("adultOk").hidden=true;syncAud()});
 $("adultCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("adultYes").click()}});
 $("adultYes").addEventListener("click",function(){var t=V4.want,b=this;if(t<2)return;
-  function ok(){V4.tier=t;$("adultOk").hidden=true;syncAud();if(V4.np)V4.np.setup({tier:t});audChanged()}
+  function ok(){V4.tier=t;$("adultOk").hidden=true;syncAud();if(V4.np)V4.np.setup({tier:t});if(status==="connected")propsLoad();audChanged()}
   b.disabled=true;checkCode($("adultCode").value).then(function(good){b.disabled=false;
     if(!good){$("adultQ").textContent="Wrong passcode. Adult content stays locked. Try again or cancel.";$("adultCode").value="";return}ok()});
 });
