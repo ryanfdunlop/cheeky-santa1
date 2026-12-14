@@ -36,4 +36,4 @@ jobs:
           gh release view app-test >/dev/null 2>&1 || gh release create app-test --prerelease --target "$GITHUB_SHA" --title "Cheeky Santa Android app (test builds)" --notes "Newest test build of the Cheeky Santa Android app. Download cheeky-santa.apk on the phone and tap it to install."
           gh release upload app-test build.log --clobber
           APK=android/app/build/outputs/apk/debug/app-debug.apk
-          if [ -f "$APK" ]; then cp "$APK" cheeky-santa.apk; gh release upload app-test cheeky-santa.apk --clobber; fi
+          if [ -f "$APK" ]; then cp "$APK" cheeky-santa.apk; cp "$APK" "cheeky-santa-build-$GITHUB_RUN_NUMBER.apk"; gh release upload app-test cheeky-santa.apk "cheeky-santa-build-$GITHUB_RUN_NUMBER.apk" --clobber; fi

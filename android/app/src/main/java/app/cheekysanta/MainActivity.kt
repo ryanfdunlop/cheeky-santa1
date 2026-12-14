@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         volumeControlStream = android.media.AudioManager.STREAM_MUSIC
+        try { android.widget.Toast.makeText(this, "Cheeky Santa app, build " + packageManager.getPackageInfo(packageName, 0).versionName, android.widget.Toast.LENGTH_LONG).show() } catch (e: Exception) {}
         shim = assets.open("shim.js").bufferedReader().use { it.readText() }
         call = SantaCall(this) { name, o -> toPage(name, o) }
 
