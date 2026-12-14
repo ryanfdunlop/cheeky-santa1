@@ -79,6 +79,16 @@ class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit
                     textOnly = textOnly,
                     dynamicVariables = toMap(opts.optJSONObject("dynamicVariables")),
                     useMediaStream = opts.optBoolean("mediaStream", false),
+                    /* every raw line message: used for the "who is speaking now" announcements, which the SDK does not surface itself */
+                    onMessage = { _, raw ->
+                        if (raw.contains("\"agent_speaker\"")) {
+                            try {
+                                val ev = JSONObject(raw).optJSONObject("agent_speaker_event")
+                                val voice = ev?.optString("voice_id").orEmpty()
+                                if (voice.isNotEmpty()) send(gen, "speaker") { put("voice_id", voice) }
+                            } catch (_: Throwable) {}
+                        }
+                    },
                     onConnect = { id -> send(gen, "connect") { put("conversationId", id) } },
                     onStatusChange = { s -> send(gen, "status") { put("status", s.name.lowercase()) } },
                     onModeChange = { m -> send(gen, "mode") { put("mode", m.name.lowercase()) } },
