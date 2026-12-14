@@ -34,3 +34,14 @@ Turned on per phone in the gear menu (Painted V4), or with `?v4=1` (and `?v4=0` 
 - Longest call: 3, 5 or 10 minutes. Santa gets a nudge to say goodbye 25 seconds before the end. The agent itself also stops at 600 seconds.
 
 Window API: `NorthPole.setup({character, tier, location, snow, ambience, intensity})`, `cue(turn, expression, ms)`, `level(turn, 0..1)`, `action(turn, snack)`, `interrupt()`, `end()`, `options()`.
+
+## Sound design
+
+`northpole/sound.js` (window.NPSound) makes every sound in the browser with WebAudio, so there are no sound files to download and nothing borrowed.
+
+- Ringtone: an original bell phrase over sleigh bells, in a different key for each caller.
+- Rooms: each of the nine rooms has its own background (fire, workshop, bakery, stable, rooftop wind and sleigh bells, and so on). It drops back while a voice is speaking.
+- Switchboard: calling the North Pole plays rotary pulses and a ringback tone, Twinkle's line has relay clicks and hum, and a patch-through sound plays when she hands the call to someone.
+- Settings, "Sound effects": on or off, volume, and Test. Saved on the phone as `santa.sfx` and `santa.sfxOff`.
+
+The page calls it through `snd(...)` in `index.html`, which does nothing if the script is missing.
