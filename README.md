@@ -45,3 +45,15 @@ Window API: `NorthPole.setup({character, tier, location, snow, ambience, intensi
 - Settings, "Sound effects": on or off, volume, and Test. Saved on the phone as `santa.sfx` and `santa.sfxOff`.
 
 The page calls it through `snd(...)` in `index.html`, which does nothing if the script is missing.
+
+## Santa Studio v5 rig (behind a switch)
+
+`northpole/rig.js` is the Santa rig from Santa Studio v5: the painting is warped on a WebGL mesh (brows, cheeks, lip
+corners, jaw and beard on springs), the eyelids slide over the eye, and the lips make each word's shapes.
+
+- Switch: open the page once with `?rig=1` to turn it on for that browser, `?rig=0` to turn it off. Off by default.
+- Santa only for now. The other characters, and any phone without WebGL, keep the classic picture.
+- `NorthPole.speech(who, chars, times, end)` gives the rig the letters of a piece of audio and when each is heard
+  (the call page does this in `onAlign`). `NorthPole.speech(null)` clears it. `NorthPole.rig()` returns its state.
+- With the switch on, Santa's cookie, milk and gingerbread use the rig's own arm, bite and crumbs.
+- `santa-studio/` is the stand-alone studio page the rig came from.
