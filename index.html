@@ -830,7 +830,7 @@ function glowShow(){
   if(GLOW.on)return;var c=audioCtx();if(!c)return;GLOW.on=true;
   var an=c.createAnalyser();an.fftSize=1024;var bus=c.createGain();bus.gain.value=1;bus.connect(an);an.connect(c.destination);
   var LEN=15,t0=c.currentTime;
-  if(V4.on&&v4Ready()){clearTimeout(V4.rudT);V4.rudT=null;V4.mute=true;V4.np.character("rudolph");V4.np.cue(V4.turn,"Smile",LEN*1000)}
+  if(V4.on&&v4Ready()){var air=V4.np.flying&&V4.np.flying();if(!air){clearTimeout(V4.rudT);V4.rudT=null}V4.mute=true;if(!air){V4.np.character("rudolph");V4.np.cue(V4.turn,"Smile",LEN*1000)}}
   ctx("(Rudolph is making his nose glow brighter and brighter right now, for about 15 seconds, ending in a big flash. Cheer him on briefly, then react to the flash. Keep it short.)");
   function synthBuild(){/* built-in sounds: the chosen chime repeats faster and higher, with a rising shimmer under it */
     var k=noseKind==="file"||noseKind==="off"?"glow":noseKind,at=0,gap=1.6;
@@ -858,13 +858,17 @@ function glowShow(){
   GLOW.raf=requestAnimationFrame(step);
 }
 /* Rudolph flies around the room (renderer NorthPole.fly), only when the agent decides he was asked nicely enough */
-function rudFly(){if(!V4.on||!v4Ready()||GLOW.on)return false;var np=V4.np;if(np.flying&&np.flying())return true;if(typeof np.fly!=="function")return false;
-  clearTimeout(V4.rudT);V4.rudT=null;V4.mute=true;np.character("rudolph");var len=np.fly(9000);if(!len){V4.mute=false;return false}
-  try{noseSound()}catch(e){}
-  ctx("(Rudolph is flying loops around the room right now for about 9 seconds. The others react briefly: ducking, cheering, mind the tree.)");
-  V4.rudT=setTimeout(function(){V4.rudT=null;V4.mute=false;if(status==="connected")np.character(V4.back||"santa")},len+400);return true}
+function rudFly(ms){if(!V4.on||!v4Ready())return false;var np=V4.np;if(np.flying&&np.flying())return true;if(typeof np.fly!=="function")return false;
+  clearTimeout(V4.rudT);V4.rudT=null;V4.mute=true;np.character("rudolph");var len=np.fly(ms||9000);if(!len){if(!GLOW.on)V4.mute=false;return false}
+  if(!GLOW.on)try{noseSound()}catch(e){}
+  ctx("(Rudolph is flying loops around the room right now for about "+Math.round(len/1000)+" seconds. The others react briefly: ducking, cheering, mind the tree.)");
+  V4.rudT=setTimeout(function(){V4.rudT=null;if(GLOW.on)return; /* the nose show is still running: it hands back when it ends */
+    V4.mute=false;if(status==="connected")np.character(V4.back||"santa")},len+400);return true}
+/* both at once: he flies for the whole nose show, nose blazing and flashing with the sound */
+function rudShow(){glowShow();var ok=rudFly(15000);return ok}
 function glowStop(){if(!GLOW.on)return;GLOW.on=false;cancelAnimationFrame(GLOW.raf);try{GLOW.src&&GLOW.src.stop()}catch(e){}GLOW.src=null;
-  if(V4.on&&v4Ready()){V4.np.glow(0);V4.mute=false;if(status==="connected")V4.np.character(V4.back||"santa")}}
+  if(V4.on&&v4Ready()){V4.np.glow(0);if(V4.rudT&&V4.np.flying&&V4.np.flying())return; /* still in the air: the landing hands back */
+    V4.mute=false;if(status==="connected")V4.np.character(V4.back||"santa")}}
 /* the caller asks for it, or the agent tags it with <Rudolph>glow</Rudolph> */
 var GLOW_ASK=/\b(nose)\b[^.?!]{0,40}\b(glow|light|shine|bright|blink|flash)|\b(glow|light up|shine)\b[^.?!]{0,30}\bnose\b/i;
 function idb(){return new Promise(function(res,rej){var r=indexedDB.open("santa",1);r.onupgradeneeded=function(){r.result.createObjectStore("files")};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
@@ -899,7 +903,7 @@ var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa",r
 /* <Rudolph>nod</Rudolph> style tags are actions; any other words inside <Rudolph> are his (rare) spoken lines */
 var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no|glows?|fly|flies)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
 function fireRud(raw){var m;RUD_ACT.lastIndex=0;
-  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();if(/glow/.test(a)){glowShow();continue}if(/fl/.test(a)){rudFly();continue}rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
+  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();if(/glow/.test(a)&&/fl/.test(a)){rudShow();continue}if(/glow/.test(a)){glowShow();continue}if(/fl/.test(a)){rudFly();continue}rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
 function segments(raw){
   raw=(raw||"").replace(RUD_ACT," ");
   var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
@@ -1380,7 +1384,7 @@ async function startCall(){
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase()+"."+dialNote(),opening:opening()},
-    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}if(/fly/.test(a))return rudFly()?"Rudolph is flying around the room right now":"Rudolph can't take off right now, he stays put";a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
+    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if((/glow|nose|light/.test(a)&&/fly/.test(a))||/show/.test(a)){return rudShow()?"Rudolph is flying around the room with his nose glowing brighter and brighter, for about 15 seconds":"Rudolph's nose is glowing brighter and brighter for 15 seconds, but he stays on the ground"}if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}if(/fly/.test(a))return rudFly()?"Rudolph is flying around the room right now":"Rudolph can't take off right now, he stays put";a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)},cheers:function(p){return v4Tools().cheers(p)},show_prop:function(p){return v4Tools().show_prop(p)}},
     onConnect:function(){status="connected";memStart();v4CallStart();snd("answer");snd("room",sndRoom(),from==="operator");startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
       if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
@@ -1493,7 +1497,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14-eve-8";
+var BUILD="2026-12-14-eve-9";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
