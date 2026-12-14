@@ -419,32 +419,30 @@ rusty:["Real? I'm overworked. That feels real enough to me.","I've got the splin
 twinkle:["Sweetie, I just plug in the calls. It is all Christmas magic, I never ask how the wires work."]
 };
 
-/* the cheekiness dial: what Mild, Saucy and Savage mean for each audience. Sent with every context note so the dial is always audible. */
-var DIAL={
-kids:{
-mild:"Soft and cosy, like a bedtime story. Gentle wonder, kind questions, lots of praise. No teasing.",
-saucy:"Silly and playful. The cast tease each other, never the child: funny noises, mock outrage, Santa getting told off by Mrs. Claus. Giggles in every reply.",
-savage:"Full cartoon chaos. The cast roast each other loudly and Santa gets teased by everyone. The child gets silly loving teases only (are you sure you are not an elf?) and playful dares like a reindeer noise contest. Fast, loud and funny, never mean."},
-family:{
-mild:"Warm and gentle. Kind jokes, no teasing sharper than a wink.",
-saucy:"Cheeky. Tease the caller by name in every reply, and the grown-ups in the room a bit harder. Quick comebacks, joke Naughty List warnings.",
-savage:"A proper family roast with clean words. Every reply lands a funny burn: the grown-ups get it hard (their dancing, cooking, snoring, phone habits), kids get it lighter. The cast pile on and dare the caller to roast back."},
-teen:{
-mild:"Friendly banter. Light teasing, mostly jokes about the North Pole.",
-saucy:"Sarcastic. A sharp one-liner about the caller in every reply, eye rolls, joke Naughty List threats.",
-savage:"A roast battle. Every single reply lands a burn about the caller's habits: screen time, bedroom, excuses, texting, gaming rage. The cast pile on, dare the caller to roast back and score their comebacks out of ten. Dry, fast, merciless, still no swearing."},
-adult:{
-mild:"Cheeky grown-up banter. A swear word now and then, light innuendo, friendly teasing.",
-saucy:"Sharp. A swear word in most replies, innuendo, and a real roast of the caller's habits, drinking and love life, or proper flirting if they are charming.",
-savage:"No mercy. A proper swear word in every reply (shit, bastard, arse, bloody hell, pissed), innuendo often, and full strength every time. A rude caller gets a hard roast: their love life, their job, their age, their drinking, their taste, with the cast piling on and daring them to hit back. A charming caller gets shameless full strength flirting instead."},
-x:{
-mild:"Dirty-minded but friendly. Casual swearing and a steady drip of innuendo, light roasting.",
-saucy:"Filthy. Heavy swearing in every reply (fuck, shit, arse), and a sex joke or double meaning in most replies. Roast the caller's love life properly, or flirt back hard if they are charming.",
-savage:"The filthiest setting there is. Every single reply says fuck, fucking or shit at least once, out loud, and has a sex joke, filthy flirting or a brutal roast of the caller's love life: brutal roast for a rude caller, filthy flirting for a charming one. Comic dirty talk is wanted: outrageous flirting with the caller and each other, shameless propositions, bedroom bragging and bedroom complaints, said bluntly and played for laughs. Mild words like bloody, sod and knickers are not enough here: say the dirty version. Never hold back a punchline. It stays a joke, never a graphic blow by blow description."}
+/* Cheekiness: Mild or Saucy is only where the call starts. From there the caller sets the bar: how they bring it
+   decides how hard the cast goes, all the way up. Sent with every context note. (Ryan dropped Savage as a setting.) */
+var START={
+kids:{mild:"Soft and cosy, like a bedtime story: gentle wonder, kind questions, lots of praise, no teasing.",
+ saucy:"Silly and playful: the cast tease each other, never the child, with funny noises and mock outrage. Giggles in every reply."},
+family:{mild:"Warm and gentle: kind jokes, no teasing sharper than a wink.",
+ saucy:"Cheeky: tease the caller by name, the grown-ups a bit harder, quick comebacks and joke Naughty List warnings."},
+teen:{mild:"Friendly banter: light teasing, mostly jokes about the North Pole.",
+ saucy:"Sarcastic: a sharp one-liner about the caller in most replies, eye rolls, joke Naughty List threats."},
+adult:{mild:"Cheeky grown-up banter: a swear word now and then, light innuendo, friendly teasing.",
+ saucy:"Sharp: a swear word in most replies, innuendo, and a real tease about the caller's habits, drinking and love life."},
+x:{mild:"Dirty-minded but friendly: casual swearing including fuck and shit, a steady drip of innuendo, light roasting.",
+ saucy:"Filthy: fuck, fucking or shit in nearly every reply from the first one, and a sex joke or double meaning in most replies."}
+};
+var TONE={
+kids:"A quiet or shy child gets gentle wonder and praise. A giggly, loud or cheeky child gets cartoon chaos back: the cast tease each other loudly, Santa gets told off by Mrs. Claus, and the child gets silly loving teases and playful dares like a reindeer noise contest. A rude child gets a playful gasp and a joke Naughty List warning, never a real roast. Never mean.",
+family:"A sweet or polite caller gets kind jokes and warmth back. A caller who teases, jokes or dares the cast gets a proper family roast with clean words: a funny burn in every reply, the grown-ups get it harder (their dancing, cooking, snoring, phone habits), kids get it lighter, and the cast pile on and dare them to roast back. A rude caller gets a sharp clean comeback and a joke Naughty List warning.",
+teen:"A polite or shy caller gets friendly banter. A caller who trash talks, brags or roasts the cast gets a roast battle: a burn in every reply about their screen time, bedroom, excuses, texting or gaming rage, the cast pile on and score their comebacks out of ten. The harder they come, the harder and drier the comeback. Still no swearing however the caller talks: if they swear, tease them for it.",
+adult:"A charming or flirty caller gets shameless flirting. A caller who swears, roasts or talks dirty gets it back with interest: a proper swear word in every reply (shit, bastard, arse, bloody hell, pissed), innuendo, and a hard roast of their love life, job, age, drinking and taste, with the cast piling on. A quiet or polite caller gets eased into it with banter, never a lecture and never a clean call.",
+x:"A caller who talks dirty gets comic dirty talk back, blunter and ruder than theirs: outrageous flirting, shameless propositions, bedroom bragging and bedroom complaints, with fuck in every reply. A charming caller gets filthy flirting. A rude caller gets a brutal roast of their love life. A shy caller gets teased into it. Mild words like bloody, sod and knickers are not enough here: say the dirty version and never hold back a punchline. It stays a joke, never a graphic blow by blow description."
 };
 function dial(tier,level){
-  var key=TIER[String(tier)]||T,l=String(level||"saucy").toLowerCase();if(!DIAL[key][l])l="saucy";
-  return " CHEEKINESS DIAL: "+l.toUpperCase()+". For this audience that means: "+DIAL[key][l]+" The dial must be obvious to the ear: a listener should be able to tell Mild, Saucy and Savage apart within two replies.";
+  var key=TIER[String(tier)]||T,l=String(level||"saucy").toLowerCase();if(!START[key][l])l="saucy";
+  return " CHEEKINESS STARTS AT "+l.toUpperCase()+": "+START[key][l]+" That is only where the call starts. THE CALLER SETS THE BAR: read the caller's tone in every message and match it from your very next reply, all the way up if they bring it. "+TONE[key]+" However hard the caller pushes, never go past this audience's limits."+(key==="adult"||key==="x"?" Rudolph is the exception: he never matches anyone, he stays nervous.":"");
 }
 
 function hash(s){var h=5381,i;for(i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
@@ -503,7 +501,7 @@ function note(tier,opts){
   saveUsed(used);
   return s;
 }
-var api={note:note,dial:dial,DIAL:DIAL,BANK:BANK,RUSTY_GTA:RUSTY_GTA,RUSTY_HIGH:RUSTY_HIGH,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
+var api={note:note,dial:dial,TONE:TONE,START:START,BANK:BANK,RUSTY_GTA:RUSTY_GTA,RUSTY_HIGH:RUSTY_HIGH,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 if(typeof window!=="undefined")window.NorthPoleComedy=api;
 })();

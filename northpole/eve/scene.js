@@ -29,7 +29,7 @@ window.EveScene=async function(canvas,root='./'){
   bone(x2,y2,x2+10*cos(b),y2+10*sin(b),16,'#1c1421')
  }
  return function draw(seconds,duration=16){
- const t=seconds,u=Math.min(1,t/duration),near=sin(Math.PI*u)**1.35
+ const t=Math.max(0,+seconds||0),u=Math.min(1,t/duration),near=Math.max(0,sin(Math.PI*u))**1.35
  c.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
  c.drawImage(sky,0,0,W,H)
  c.save();c.globalCompositeOperation='screen'
