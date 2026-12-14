@@ -94,6 +94,9 @@ var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false};
 /* Speech engine (speech.js): plans every mouth shape from the words and the sound. One instance, sampled once a frame,
    shared by the classic picture and the rig. NorthPoleSync is the door the Android app feeds the timed voice level through. */
 var ENG=window.NorthPoleSpeech?window.NorthPoleSpeech.create():null,LIPS=null,voiceFn=null,fedAt=-1e9,planned=false;
+/* calibration saved on this device by the developer panel (calib.js) */
+try{var savedLips=JSON.parse(localStorage.getItem("santa.lips")||"null");if(ENG&&savedLips)ENG.preset(savedLips)}catch(e){}
+var dryUntil=-1e9;
 window.NorthPoleSync={engine:ENG,version:1,
   levels:function(t0,step,arr){if(ENG&&arr&&arr.length){ENG.levels(+t0,+step,arr);fedAt=now()}},
   route:function(name,ms){return ENG?ENG.route(name,ms):null}};
@@ -667,7 +670,7 @@ function render(t){
   if(ENG){
     if(voiceFn&&t-fedAt>400){var vv=0;try{vv=+voiceFn()||0}catch(e){}ENG.level(t,vv)}
     LIPS=ENG.sample(t);
-    planned=turn>closed&&LIPS.who===S.who&&(LIPS.mode==="aligned"||LIPS.mode==="estimated"||LIPS.mode==="ear");
+    planned=(turn>closed||t<dryUntil)&&LIPS.who===S.who&&(LIPS.mode==="aligned"||LIPS.mode==="estimated"||LIPS.mode==="ear");
     if(planned)level=Math.min(1,LIPS.jaw*1.12);
   }
   amp+=(level-amp)*(1-Math.exp(-DT/(planned?14:level>amp?31:74)));
@@ -867,6 +870,8 @@ var NP={
   /* the speech engine itself: calibration controls and live diagnostics */
   lips:function(){return ENG},
   pose:function(){return LIPS},
+  /* developer dry run: let planned mouth shapes show for this long without a call */
+  dry:function(ms){dryUntil=now()+Math.max(0,+ms||0);lastLevel=now()+Math.max(0,+ms||0)-400},
   /* no letter times (the Android app): give the rig the words now being spoken and it follows them by ear */
   script:function(who,text){if(!ENG)return false;return ENG.script(who,text)},
   rig:function(){return RIG.rig&&RIG.want?RIG.rig.stats():null},

@@ -1267,6 +1267,9 @@ V4.tier=v4Tier();
 
 /* ---------- live call ---------- */
 var EL=window.ElevenLabsClient,conv=null,status="idle",textOnly=false,noMic=false;
+/* developer tools, never part of a normal visit: ?calib=1 adds the lip sync calibration panel (northpole/calib.js) */
+window.SantaDev={connected:function(){return !!conv&&status==="connected"},say:function(t){try{conv.sendUserMessage(String(t).slice(0,400))}catch(e){}}};
+if(/[?&]calib=1/.test(location.search)){var cs=document.createElement("script");cs.src="northpole/calib.js?v=8.1";document.head.appendChild(cs)}
 /* Mic blocked: hand the call a silent mic so the real cast voices still play, and type instead */
 var realGUM=null;
 function silentMic(on){try{var md=navigator.mediaDevices;if(!md)return false;if(!realGUM)realGUM=md.getUserMedia&&md.getUserMedia.bind(md);
@@ -1621,7 +1624,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-16-v8-3";
+var BUILD="2026-12-16-v8-4";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 

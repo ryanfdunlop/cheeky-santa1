@@ -31,7 +31,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /* A bundled build carries its own copy of the page (assets/www), so a test version can be tried without touching the live site. */
         val HOST = if (BuildConfig.BUNDLED) "appassets.androidplatform.net" else "ryanfdunlop.github.io"
-        val HOME = if (BuildConfig.BUNDLED) "https://appassets.androidplatform.net/assets/www/index.html?app=1" else "https://ryanfdunlop.github.io/cheeky-santa1/?app=1"
+        val HOME = if (BuildConfig.BUNDLED) "https://appassets.androidplatform.net/assets/www/index.html?app=1&calib=1" else "https://ryanfdunlop.github.io/cheeky-santa1/?app=1"
     }
 
     private lateinit var web: WebView

@@ -74,7 +74,7 @@
   var mode = "listening", gotStart = false, spkSeen = false, spkCount = 0, learned = false, pendingSpk = null, started = false, tickT = null, t0 = 0, trace = [];
   function tr(code, x) { if (trace.length < 420) trace.push(Math.round(performance.now() - t0) + code + (x == null ? "" : x)) }
   function short(t, n) { return String(t || "").replace(/\s+/g, " ").slice(0, n) }
-  function traceText() { var out = "APPDIAG v5 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
+  function traceText() { var out = "APPDIAG v6 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
   window.__santaTrace = traceText;
   function clean(t) { return String(t).replace(/\[[^\]]*\]/g, " ").replace(/<[^>]*>/g, " ").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim() }
   function parse(raw) {
@@ -89,9 +89,33 @@
   function marks(t) { var out = [], re = /[,.!?;:]+["')]*\s+/g, m; while ((m = re.exec(t))) out.push((m.index + m[0].length) / t.length); return out }
   function setText(raw) {
     var old = segs; text = raw; segs = parse(raw);
+    textAt = performance.now();
     for (var i = 0; i < segs.length; i++) { segs[i].b = marks(segs[i].text); if (old[i] && old[i].step && old[i].who === segs[i].who) segs[i].step = old[i].step }
   }
-  function newReply() { text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; spkCount = 0; pendingSpk = null; started = false; learned = false; real = null; if (cur && cur.conv) cur.conv.realAlign = false }
+  /* One turn can hold several replies (the cast speaks, uses a tool, then speaks again). Their words arrive seconds
+     before their sound. A later reply waits here until the sound of the one before it has been heard. */
+  var held = [], incoming = null, said = 0, textAt = 0, forceLive = false;
+  function norm(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]/g, "") }
+  function spoken(raw) { var p = parse(raw), o = ""; for (var i = 0; i < p.length; i++) o += p[i].text; return norm(o) }
+  function busy(now) {
+    if (forceLive) return false;
+    if (real) return real.q.length > 0 || real.base == null || now < real.base + real.end + 150;
+    if (!segs.length) return false;
+    if (!started) return now - textAt < 4000;
+    return !(segIdx === segs.length - 1 && fed >= segs[segIdx].text.length && now - lastLoud > 250);
+  }
+  /* the sound of the reply before has ended: now show the page the next one */
+  function release(s) {
+    var m = held.shift(); if (!m) return false;
+    text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; started = false; learned = false; pendingSpk = null; said = 0;
+    tr("H", held.length);
+    call(s.opts.onAgentChatResponsePart, { type: "start", text: "" });
+    setText(m.text);
+    if (m.final) call(s.opts.onMessage, { source: "ai", role: "agent", message: m.text });
+    else { if (m.text) call(s.opts.onAgentChatResponsePart, { type: "delta", text: m.text }); if (incoming === m) { incoming = null; gotStart = true } }
+    return true;
+  }
+  function newReply() { held = []; incoming = null; said = 0; text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; spkCount = 0; pendingSpk = null; started = false; learned = false; real = null; if (cur && cur.conv) cur.conv.realAlign = false }
   function resetSync() { newReply(); lastLoud = 0; quietFrom = 0; loudOn = false; gotStart = false; mode = "listening" }
   function give(s, str, step) {
     var chars = str.split(""), st = [], du = [], i;
@@ -143,14 +167,29 @@
     if (!chars || !st || !du || !chars.length || chars.length !== st.length || chars.length !== du.length) return;
     var len = 0; for (var i = 0; i < chars.length; i++) len = Math.max(len, (Number(st[i]) || 0) + (Number(du[i]) || 0));
     if (!real && started && fed > 0) { if (!s.lateAl) { s.lateAl = 1; tr("ALlate") } return } /* this reply is already being followed by ear */
-    if (!real) { real = { q: [], base: null, end: 0, n: 0 }; s.conv.realAlign = true; tr("ALon") }
+    if (!real) { real = { q: [], base: null, end: 0, n: 0, sent: 0, wait: null }; s.conv.realAlign = true; tr("ALon") }
     real.q.push({ a: { chars: chars, char_start_times_ms: st, char_durations_ms: du }, at: real.end, len: len }); real.end += len; real.n++;
   }
   function realPump(s, now) {
     if (!real || real.base == null) return;
     /* hand a piece to the page a moment before it is heard, with its exact start time */
     while (real.q.length && real.base + real.q[0].at <= now + 120) {
-      var c = real.q.shift(); c.a.t0 = real.base + c.at;
+      var c = real.q[0], L = norm(c.a.chars.join(""));
+      if (held.length && L) {
+        var cn = spoken(text), nx = spoken(held[0].text), k = Math.min(6, L.length), rem = cn.length - said;
+        var mc = cn.substr(said, k) === L.slice(0, k), mn = nx.length >= k && nx.slice(0, k) === L.slice(0, k);
+        if (mn ? (!mc || rem <= 2) : rem <= 0) {
+          /* this piece opens the next reply. If the line is quiet, its sound has not begun: pin it to the next sound heard. */
+          if (!c.pinned && now < real.base + c.at + 1500) {
+            if (now < real.base + c.at + 60) return;               /* decide at the moment it is due, not ahead of it */
+            if (now - lastLoud > 50) { real.wait = c; return }
+          }
+          release(s);
+        }
+      }
+      real.q.shift(); real.wait = null; c.a.t0 = real.base + c.at; said += L.length;
+      if (real.sent < 3 || c.pinned) tr("ALc", c.a.chars.length + ":" + short(c.a.chars.join(""), 14));
+      real.sent++;
       call(s.opts.onAudioAlignmentPlayback, { alignment: c.a }); call(s.opts.onAudioAlignment, { alignment: c.a });
     }
   }
@@ -161,16 +200,16 @@
     /* release the loudness readings that are being heard now */
     var k = 0; while (k < heardQ.length && heardQ[k][0] <= now) { heard(s, heardQ[k][1], heardQ[k][0]); k++ }
     if (k) heardQ.splice(0, k);
-    if (real) { realPump(s, now); if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); call(s.opts.onModeChange, { mode: "listening" }) } return }
+    if (real) { realPump(s, now); if (held.length && !real.q.length && real.base != null && now > real.base + real.end + 150) release(s); if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); call(s.opts.onModeChange, { mode: "listening" }) } return }
     var loud = now - lastLoud < 110;
     if (loudOn && now - lastLoud > 130) { loudOn = false; quietFrom = lastLoud; tr("-") }
-    if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); if (started && segIdx === segs.length - 1 && !learned) { learned = true; learn(segs[segIdx]) } call(s.opts.onModeChange, { mode: "listening" }) }
+    if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); if (held.length && started && segIdx === segs.length - 1) { learn(segs[segIdx]); release(s) } else if (started && segIdx === segs.length - 1 && !learned) { learned = true; learn(segs[segIdx]) } call(s.opts.onModeChange, { mode: "listening" }) }
     if (!started || !segs.length) return;
     if (loud) voiced += dt;
     var seg = segs[segIdx], more = segIdx + 1 < segs.length;
-    if (more && seg) {
+    if (seg && (more || held.length)) {
       var prog = voiced / (seg.text.length * msOf(seg));
-      if (prog > 1.35) nextSeg(s, "x");
+      if (prog > 1.35) { if (more) nextSeg(s, "x"); else { learn(seg); release(s); started = true } }
     }
     if (loud) feed(s);
   }
@@ -180,13 +219,20 @@
     lastLoud = now;
     if (!wasQuiet) return;
     if (mode !== "speaking") { mode = "speaking"; tr("Ms"); call(s.opts.onModeChange, { mode: "speaking" }) }
-    if (real) { if (real.base == null) { real.base = now; tr("ALb") } return }
+    if (real) {
+      if (real.base == null) { real.base = now; tr("ALb") }
+      else if (real.wait && real.q[0] === real.wait) { real.wait.pinned = 1; real.base = now - real.wait.at; real.wait = null; tr("ALp") }
+      return;
+    }
     if (!started) { started = true; voiced = 0; fed = 0; segIdx = 0; feed(s); return }
-    var seg = segs[segIdx], more = segIdx + 1 < segs.length;
+    var seg = segs[segIdx], inner = segIdx + 1 < segs.length, more = inner || held.length > 0;
     if (!seg) return;
     /* The server's voice change signal comes seconds before that voice is heard, so it cannot time the change.
        The change is the first pause after nearly all of these lines have been said, at this voice's own speed. */
-    if (gap >= 100 && pauseAt(seg, more) && more) { nextSeg(s, "g"); feed(s) }
+    if (gap >= 100 && more && pauseAt(seg, more)) {
+      if (inner) nextSeg(s, "g"); else { learn(seg); if (fed < seg.text.length) give(s, seg.text.slice(fed), 0); release(s); started = true }
+      feed(s);
+    }
   }
   /* A pause just ended. Match it to the nearest likely pause in the lines. True when that is the end of this part.
      Otherwise the match shows this voice's real speed so far, and the place in the lines is corrected to it. */
@@ -206,16 +252,20 @@
         if (!s.connected) { s.connected = true; if (s.res) { s.res(s.conv); s.res = null } /* let the page store the call object before its onConnect runs */ setTimeout(function () { if (s.done) return; call(opts.onStatusChange, { status: "connected" }); call(opts.onConnect, { conversationId: s.id }) }, 40) }
         break;
       case "mode": break; /* the line's own speaking flag flickers; the app decides from the real sound instead */
-      case "user": tr("U", short(o.message, 16)); gotStart = false; call(opts.onMessage, { source: "user", role: "user", message: o.message }); break;
+      case "user": tr("U", short(o.message, 16)); gotStart = false; held = []; incoming = null; forceLive = true; call(opts.onMessage, { source: "user", role: "user", message: o.message }); break;
       case "agent":
         tr("A", String(o.message || "").length + ":" + (String(o.message || "").match(/<[A-Za-z]+>/g) || []).join(""));
         /* the page only forgets the last reply when it is told a new one started: say so if the line did not */
+        if (incoming) { if (String(o.message || "").length >= incoming.text.length) incoming.text = String(o.message || ""); incoming.final = true; incoming = null; break }
+        if (!gotStart && busy(performance.now())) { held.push({ text: String(o.message || ""), final: true }); tr("Ah"); break }
         if (!gotStart) { newReply(); call(opts.onAgentChatResponsePart, { type: "start", text: "" }) }
-        gotStart = false;
+        gotStart = false; forceLive = false;
         if (String(o.message || "").length >= text.length) setText(o.message);
         call(opts.onMessage, { source: "ai", role: "agent", message: o.message }); break;
       case "part":
-        if (o.type === "start") { tr("Ps"); gotStart = true; newReply(); call(opts.onAgentChatResponsePart, { type: "start", text: "" }) }
+        if (o.type === "start" && busy(performance.now())) { tr("Ph"); if (incoming && !incoming.text) break; incoming = { text: "", final: false }; held.push(incoming); break }
+        if (o.type === "delta" && incoming) { if (o.text) incoming.text += o.text; break }
+        if (o.type === "start") { tr("Ps"); gotStart = true; forceLive = false; newReply(); call(opts.onAgentChatResponsePart, { type: "start", text: "" }) }
         else if (o.type === "delta" && gotStart && o.text) { setText(text + o.text); call(opts.onAgentChatResponsePart, { type: "delta", text: o.text }) }
         break;
       case "speaker":

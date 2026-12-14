@@ -47,8 +47,25 @@ total=await p.evaluate(([x,y])=>__play('Merry Christmas to you and yours!',[33],
 seen={modes:{},words:{}};const t1=Date.now();
 while(Date.now()-t1<total+300){const d=await diag();if(d){seen.modes[d.mode]=1;if(d.word)seen.words[d.word]=1}await p.waitForTimeout(40)}
 const cd=await diag();log('C',{modes:Object.keys(seen.modes),words:Object.keys(seen.words),splits:cd.splits,chunks:cd.chunks});
+// ---- D and E: one turn, three replies (speak, tool, speak again). The words of the later replies arrive while the first is
+// still being heard (as on the phone, 2026-12-14). The picture must stay on whoever is heard. D has real timings, E follows by ear.
+await p.evaluate(()=>{window.__turn=function(msgs,align){__santaEvent('user',{message:'hello'});var t=performance.now()+400,gen=performance.now()+60,plan=[];
+  msgs.forEach(function(m,mi){var al=[],start=t;m.parts.forEach(function(q,qi){plan.push([t,t+q[1].length*66,q[0]]);al.push(q[1]);t+=q[1].length*66+(align?0:260)});t+=align?320:0;
+   var raw=m.parts.map(function(q){return '<'+q[2]+'>'+q[1]+'</'+q[2]+'>'}).join('');
+   setTimeout(function(){__santaEvent('part',{type:'start'});__santaEvent('part',{type:'delta',text:raw});
+    if(align)al.forEach(function(x,i){var c=x.split('');setTimeout(function(){__santaEvent('alignment',{alignment:{chars:c,char_start_times_ms:c.map(function(_,i){return i*66}),char_durations_ms:c.map(function(){return 66})},shape:'t'})},30+i*30)})},gen-performance.now());
+   setTimeout(function(){__santaEvent('agent',{message:raw})},gen-performance.now()+250);gen+=700});
+  window.__plan=plan;clearInterval(window.__pt);window.__pt=setInterval(function(){var n=performance.now(),l=[];for(var k=0;k<4;k++){var x=n+k*10,on=plan.some(function(p){return x>=p[0]&&x<p[1]});l.push(on?0.25+0.15*Math.sin(x/38):0)}
+   __santaEvent('pcm',{t:n+5000,d:10,l:l,sr:48000,ch:1,nf:480,lat:__nat.lat});if(n>t+400)clearInterval(window.__pt)},40);return t-performance.now()};
+  window.__who=function(){var n=performance.now()-__nat.lat,w=null;__plan.forEach(function(p){if(n>=p[0]+300&&n<p[1]-150)w=p[2]});return w}});
+const MS=[{parts:[['santa','Ho ho ho, lovely choice, I am putting you through to the bakery right now.','Santa'],['mrs','Oh! Hello there, dear, how nice.','MrsClaus']]},
+ {parts:[['mrs','Sorry, I was just taking the cookies out of the oven.','MrsClaus']]},{parts:[['rusty','Hang on, I can hear somebody stomping about in the next room.','Rusty']]}];
+for(const [key,al] of [['D',true],['E',false]]){
+ total=await p.evaluate(([m,al])=>__turn(m,al),[MS,al]);let ok=0,wrong=0,miss={};const t2=Date.now();
+ while(Date.now()-t2<total+300){const r=await p.evaluate(()=>({w:__who(),c:NorthPole.options().character}));if(r.w){if(r.c===r.w)ok++;else{wrong++;miss[r.w+'>'+r.c]=(miss[r.w+'>'+r.c]||0)+1}}await p.waitForTimeout(45)}
+ log(key,{ok,wrong,miss,mode:(await diag()).mode});await p.waitForTimeout(2200)}
 await I(()=>hangUp());await p.waitForTimeout(500);
-log('trace',await p.evaluate(()=>(__nat.note||'').slice(0,160)));
+log('trace',await p.evaluate(()=>(__nat.note||'').slice(0,160)));if(process.env.TRACE)console.log(await p.evaluate(()=>__nat.note));
 log('errors',errs);await b.close();
 const bad=[];
 if(!(out.A.modes.includes('estimated')||out.A.modes.includes('ear')))bad.push('mouth was not planned from the words');
@@ -58,6 +75,7 @@ if(out.A.firstJawMs<300+60)bad.push('mouth moved before the sound could be heard
 if(out.A.route!=='speaker'||out.A.latency!==100)bad.push('route not passed on');
 if(out['A.rest'].jaw>.05)bad.push('mouth open at rest');if(out.B.pending!==0||out.B.jaw>.08)bad.push('interruption left speech queued');
 if(!out.C.modes.includes('aligned'))bad.push('real timings were not used');if(!out.C.words.includes('Christmas'))bad.push('split word not rejoined');
-if(!/^APPDIAG v5 /.test(out.trace))bad.push('trace missing');if(out.errors.length)bad.push('page errors');
+if(!/^APPDIAG v6 /.test(out.trace))bad.push('trace missing');if(out.errors.length)bad.push('page errors');
+if(out.D.wrong>out.D.ok*.04)bad.push('picture left the speaker (real timings)');if(out.E.wrong>out.E.ok*.15)bad.push('picture left the speaker (by ear)');
 console.log(bad.length?'FAIL: '+bad.join('; '):'PASS');process.exit(bad.length?1:0);
 })();
