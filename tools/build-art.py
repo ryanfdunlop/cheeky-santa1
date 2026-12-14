@@ -115,6 +115,7 @@ for x in json.load(open(P+'props.json')):
     bb=im.getbbox(); im=im.crop(bb); im.thumbnail((300,300),Image.LANCZOS)
     rec={'id':x['id'],'cat':cat,'say':sorted(set(a.lower() for a in x['aliases']+MORE.get(x['id'],[])),key=lambda s:-len(s))}
     if x['id'] in QUIET: rec['quiet']=1
+    if x['id']=='gta-vi': x['adultOnly']=False; rec['min']=1   # Ryan: Rusty's GTA VI gag is for teens and adults, never the little-kid tiers
     if x['adultOnly']: im.save(R+'adult/props/'+x['id']+'.webp','WEBP',quality=82,method=6); adult.append(rec)
     else: im.save(R+'props/'+x['id']+'.webp','WEBP',quality=82,method=6); safe.append(rec)
 json.dump(safe,open(R+'props.json','w'),separators=(',',':')); json.dump(adult,open(R+'adult/props.json','w'),separators=(',',':'))

@@ -1006,12 +1006,13 @@ function propsDropAdult(){PROPS.adult=null;PROPS.adultLoading=null}
 function propFind(text,quietToo){
   var out=[],t=String(text||"").toLowerCase().replace(/\u00e9/g,"e");
   [V4.tier>=2?PROPS.adult:null,PROPS.safe].forEach(function(ix){if(!ix)return;var m;ix.re.lastIndex=0;
-    while((m=ix.re.exec(t))){var r=ix.by[m[2]];if(r&&(quietToo||!r.quiet))out.push({rec:r,end:m.index+m[0].length})}});
+    while((m=ix.re.exec(t))){var r=ix.by[m[2]];if(r&&(quietToo||!r.quiet)&&!(r.min>V4.tier))out.push({rec:r,end:m.index+m[0].length})}});
   out.sort(function(a,b){return a.end-b.end});return out;
 }
 function propShow(r){
   if(!r||!v4Ready()||!V4.np.prop||status!=="connected")return false;
   if(r.adult&&!(V4.tier>=2))return false;   /* anything but a confirmed adult call is treated as a kids' call */
+  if(r.min!==undefined&&!(V4.tier>=r.min))return false;   /* some pictures (the GTA VI case) are for bigger kids and up */
   var now=Date.now();if(now-(PROPS.seen[r.id]||0)<30000||now-PROPS.lastAt<4500)return false;
   if(!V4.np.prop((r.adult?"adult/":"")+"props/"+r.id,3200))return false;
   PROPS.seen[r.id]=now;PROPS.lastAt=now;return true;
@@ -1454,7 +1455,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14-eve-1";
+var BUILD="2026-12-14-eve-2";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
