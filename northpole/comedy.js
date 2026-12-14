@@ -302,6 +302,33 @@ x:[
 }
 };
 
+/* Ryan's running gag, teens and adults only: Rusty is obsessed with GTA VI. One of these is dealt to Rusty on every call at tier 1 and up. */
+var RUSTY_GTA={
+teen:[
+"Rusty is doing whatever he can to sneak in GTA VI. He is under the workbench right now with a controller, jacking cars and getting paid.",
+"Rusty says he is testing a toy. The toy is GTA VI, and he has been testing it since Tuesday.",
+"Rusty has stolen forty cars today, all in GTA VI, and says it is the only job at the North Pole that pays.",
+"Rusty hid the workshop's only copy of GTA VI inside a box marked socks so Santa would never open it.",
+"Rusty pauses GTA VI every time Santa walks past and pretends to sand a rocking horse. The horse is nearly gone.",
+"Rusty asks if the caller plays GTA VI and wants tips for losing the cops, for a friend.",
+"Rusty tried to jack the sleigh for practice. Rudolph would not start.",
+"Rusty calls his GTA VI session a team building exercise. The team is him."],
+adult:[
+"Rusty is doing whatever he can to get back to GTA VI: jacking cars and getting paid, which is more than this damn workshop does.",
+"Rusty has called in sick twice this week. Both times he was in GTA VI running from five stars.",
+"Rusty says GTA VI is the only place he owns a car, a house and his dignity.",
+"Rusty's GTA VI character is tall, rich and never wraps a bloody thing.",
+"Rusty put in an expense claim for in-game cash. Santa signed it without reading it.",
+"Rusty got caught playing GTA VI on the sleigh's dashboard screen. Half the route got rerouted through Vice City.",
+"Rusty says jacking cars in GTA VI is just overtime with better pay and fewer carols."],
+x:[
+"Rusty is on GTA VI the second Santa turns his back: jacking cars, getting paid, and spending the lot in places Rudolph should not hear about.",
+"Rusty says GTA VI is the only place he can tell his boss to fuck off and get a getaway car.",
+"Rusty has a five star wanted level in GTA VI and a one star review from Mrs. Claus.",
+"Rusty would rather do crimes in GTA VI than build one more shitty plastic pony.",
+"Rusty named his GTA VI crew the Naughty List. Recruitment is going very well."]
+};
+
 /* wrong gift swaps for the wrong gift routine (family and up) */
 var GIFTS={
 family:["one left roller skate","a framed photo of Santa's elbow","a jigsaw of fog","a bag of Christmas lights, already tangled","a raincoat for a goldfish","a recorder with one hole","a calendar of famous hedges","a single sock, with the other one due next year","a kazoo lesson voucher","a snow globe with no snow in it"],
@@ -359,6 +386,7 @@ function note(tier,opts){
   if(lead&&c[lead]!==undefined)c[lead]+=2;
   if(opts.topUp){for(k in c)c[k]=c[k]>2?2:c[k]>0?1:0;if(lead!=="rudolph")c.rudolph=0}
   for(k in c){if(c[k]>0){var got=dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
+  if(!opts.topUp&&RUSTY_GTA[key]){var gta=deal(RUSTY_GTA[key],1,used);if(gta.length)parts.push("RUSTY'S RUNNING GAG this call (use it once when Rusty speaks, then one callback at most): "+gta[0])}
   var g=deal(giftPool(key),opts.topUp?3:4,used);
   var s=(opts.topUp?" MORE MATERIAL":" TONIGHT'S MATERIAL")+" (fresh ideas for this call. Work one in about every second or third reply, where it fits what the caller just said, in your own words, each one only once. At most one per reply. Never list them.) "+parts.join(" ");
   if(g.length)s+=" WRONG GIFTS to use this call: "+g.join("; ")+".";
@@ -369,7 +397,7 @@ function note(tier,opts){
   saveUsed(used);
   return s;
 }
-var api={note:note,BANK:BANK,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
+var api={note:note,BANK:BANK,RUSTY_GTA:RUSTY_GTA,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 if(typeof window!=="undefined")window.NorthPoleComedy=api;
 })();
