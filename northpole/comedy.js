@@ -360,7 +360,7 @@ function note(tier,opts){
   if(opts.topUp){for(k in c)c[k]=c[k]>2?2:c[k]>0?1:0;if(lead!=="rudolph")c.rudolph=0}
   for(k in c){if(c[k]>0){var got=dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
   var g=deal(giftPool(key),opts.topUp?3:4,used);
-  var s=(opts.topUp?" MORE MATERIAL":" TONIGHT'S MATERIAL")+" (fresh ideas for this call. Use at most one per reply, only when it fits what the caller just said, in your own words, and each one only once. Never list them. Your own jokes about what the caller says always come first.) "+parts.join(" ");
+  var s=(opts.topUp?" MORE MATERIAL":" TONIGHT'S MATERIAL")+" (fresh ideas for this call. Work one in about every second or third reply, where it fits what the caller just said, in your own words, each one only once. At most one per reply. Never list them.) "+parts.join(" ");
   if(g.length)s+=" WRONG GIFTS to use this call: "+g.join("; ")+".";
   if(!opts.topUp){
     var who=lead==="mrs"?"mrs":lead==="rusty"?"rusty":lead==="twinkle"?"twinkle":"santa";
