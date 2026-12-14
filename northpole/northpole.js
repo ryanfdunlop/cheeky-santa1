@@ -20,7 +20,7 @@ function clamp(v,a,b,d){v=Number(v);return isFinite(v)?Math.min(b,Math.max(a,v))
 var imgs={},waiting={};
 function loadImg(n){
   if(imgs[n])return imgs[n];
-  imgs[n]=new Promise(function(res){var i=new Image();i.decoding="async";i.onload=function(){res(i)};i.onerror=function(){res(null)};i.src=BASE+n+".webp"});
+  imgs[n]=new Promise(function(res){var i=new Image();i.crossOrigin="anonymous";i.decoding="async";i.onload=function(){res(i)};i.onerror=function(){res(null)};i.src=BASE+n+".webp"});
   return imgs[n];
 }
 function tiles(img,count,d,mrs){

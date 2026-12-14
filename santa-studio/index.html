@@ -1238,7 +1238,7 @@ function tick(ms){
  if(frames%3===0)$('level').value=jaw;requestAnimationFrame(tick)
 }
 const assets={};
-Promise.all(profile.files.map(name=>new Promise((resolve,reject)=>{let img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error(name));img.src=assets[name]||'../northpole/'+name+'.webp'}))).then(images=>{
+Promise.all(profile.files.map(name=>new Promise((resolve,reject)=>{let img=new Image();img.crossOrigin='anonymous';img.onload=()=>resolve(img);img.onerror=()=>reject(Error(name));img.src=assets[name]||'../northpole/'+name+'.webp'}))).then(images=>{
  [sheet,body,places,cookies]=images;oval(g,227,216,137,152);prepareArm();makePortraits(images);artList=images;drawActor=rig();castReady=true;switchRole(3);pose(mood);requestAnimationFrame(tick)
 }).catch(e=>{$('live').textContent='Could not load '+e.message});
 </script></html>
