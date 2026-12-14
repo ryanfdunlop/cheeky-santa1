@@ -92,17 +92,22 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
   border:4px solid var(--ink);border-radius:18px;padding:14px 28px;min-height:64px;box-shadow:4px 5px 0 var(--ink);
   transform:rotate(-1.5deg)}
 .callbtn:active{transform:rotate(-1.5deg) translate(2px,3px);box-shadow:2px 2px 0 var(--ink)}
-.caption{flex:0 0 auto;background:var(--cream);color:var(--ink);padding:10px 16px 12px;min-height:88px;
+.caption{flex:0 0 auto;background:var(--cream);color:var(--ink);padding:8px 18px 10px;min-height:66px;
   border-top:4px solid var(--ink)}
-.you{margin:0 0 4px;font-size:13px;color:#6b5a48;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
+.you{margin:0 0 3px;font-size:12px;color:#6b5a48;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
 .who{display:inline-block;font-family:var(--font-display);font-size:14px;letter-spacing:1px;color:#fff;
   background:var(--red);padding:1px 9px 2px;border-radius:4px;transform:rotate(-2deg);margin-right:6px}
 .who[data-who="mrs"]{background:#8a4fa3}
 .who[data-who="rusty"]{background:var(--green)}
 .who[data-who="rudolph"]{background:#8a5a33}
 .who[data-who="none"]{background:#55636e}
-#capText{display:inline;font-size:18px;line-height:1.3;font-weight:800}
-.capbody{max-height:calc(3 * 1.3em + 4px);font-size:18px;overflow-y:auto;overscroll-behavior:contain}
+#capText{display:inline;font-family:"Playfair Display",Georgia,serif;font-size:16px;line-height:1.4;font-weight:600}
+.capbody{max-height:calc(3 * 1.4em + 2px);font-size:16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-behavior:smooth}
+.capbody::-webkit-scrollbar{display:none}
+.capbody.more{-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 1.1em);mask-image:linear-gradient(180deg,transparent 0,#000 1.1em)}
+/* inside the Android app (?app=1): leave room above the top bar and below the buttons */
+body.appwrap{padding:22px 0 22px;box-sizing:border-box}
+.controls{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .controls{flex:0 0 auto;background:#0d151d;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
 .row{display:flex;gap:8px;align-items:stretch}
 label.name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6}
@@ -172,7 +177,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 @media (prefers-reduced-motion:reduce){
   .bulb,.snow circle,#rud-glow,.round.mic[data-state=listening],.round.answer,.incoming{animation:none}
 }
-@media (max-height:640px){ .caption{min-height:70px} #capText,.capbody{font-size:16px} .round.mic,.round.answer{width:64px;height:64px} .round{width:56px;height:56px} .bigname{font-size:30px} }
+@media (max-height:640px){ .caption{min-height:70px} #capText,.capbody{font-size:15px} .round.mic,.round.answer{width:64px;height:64px} .round{width:56px;height:56px} .bigname{font-size:30px} }
 </style>
 </head>
 <body>
@@ -696,6 +701,7 @@ var store={get:function(k,d){try{var v=localStorage.getItem("santa."+k);return v
            set:function(k,v){try{localStorage.setItem("santa."+k,v)}catch(e){}}};
 /* Test flags, off by default: ?debug=1 shows an on-screen call log, ?safe=1 runs a bare call (no sound effects, wake lock,
    buzz or auto reload), ?rtc=1 uses the WebRTC connection instead of the websocket one. */
+if(/[?&]app=1/.test(location.search))document.body.classList.add("appwrap");
 var DBG=/[?&]debug=1/.test(location.search),SAFE=/[?&]safe=1/.test(location.search),RTC=/[?&]rtc=1/.test(location.search),PLAIN=/[?&]plainmic=1/.test(location.search),DBG_T0=Date.now(),DBG_LOG=[];
 function dbg(t){if(!DBG)return;try{var line=((Date.now()-DBG_T0)/1000).toFixed(1)+" "+t;DBG_LOG.push(line);var el=document.getElementById("dbgLog");
   if(!el){var w=document.createElement("div");w.id="dbgWrap";w.style.cssText="position:fixed;left:0;right:0;bottom:0;max-height:38%;z-index:99;background:rgba(0,0,0,.82);color:#9f9;font:11px/1.25 monospace;overflow:auto;padding:4px 6px;pointer-events:auto";
@@ -877,19 +883,23 @@ try{idbGet("nose").then(function(r){if(r&&r.blob){useNoseBlob(r.blob);noseHint()
 /* ---------- caption ---------- */
 function voiceNote(t){var n=$("voiceNote");n.textContent=t||"";n.hidden=!t}
 function caption(who,text){var w=$("capWho");w.dataset.who=who;
-  w.textContent=({rudolph:"RUDOLPH",none:"NORTH POLE",operator:"SWITCHBOARD"})[who]||(CH[who]?CH[who].label:"NORTH POLE");CAP.text=text;CAP.shown=text.length;clearTimeout(CAP.t);$("capText").textContent=text;var cb=$("capBody");cb.scrollTop=cb.scrollHeight}
+  w.textContent=({rudolph:"RUDOLPH",none:"NORTH POLE",operator:"SWITCHBOARD"})[who]||(CH[who]?CH[who].label:"NORTH POLE");CAP.text=text;CAP.shown=text.length;clearTimeout(CAP.t);clearInterval(CAP.ty);$("capText").textContent=text;capScroll()}
+function capScroll(){var cb=$("capBody");cb.scrollTop=cb.scrollHeight;cb.classList.toggle("more",cb.scrollTop>2)}
+/* no word timings (some phones never send them): type the line out at talking speed, a word at a time, so it still follows the voice */
+function capType(){clearInterval(CAP.ty);CAP.ty=setInterval(function(){var t=CAP.text,i=CAP.shown;if(i>=t.length){clearInterval(CAP.ty);return}
+  i++;while(i<t.length&&!/\s/.test(t.charAt(i)))i++;CAP.shown=i;$("capText").textContent=t.slice(0,i);capScroll()},300)}
 /* live captions: on a voice call the words appear as they are spoken (alignment timings) and the box scrolls like a chat */
-var CAP={text:"",shown:0,t:null,who:""};
+var CAP={text:"",shown:0,t:null,ty:null,who:""};
 function capStart(who,text){
   var same=CAP.who===who&&text.indexOf(CAP.text.slice(0,CAP.shown))===0,keep=same?CAP.shown:0;
   caption(who,text);CAP.who=who;CAP.shown=keep;$("capText").textContent=text.slice(0,keep);
-  CAP.t=setTimeout(function(){capReveal(1e9)},1800); /* no timings arrived: show the line anyway */
+  CAP.t=setTimeout(capType,900); /* no timings arrived: type it out */
 }
 function capReveal(k){
   var t=CAP.text,c=0,i=0;for(;i<t.length&&c<k;i++){if(/[a-z0-9]/i.test(t.charAt(i)))c++}
   while(i<t.length&&!/\s/.test(t.charAt(i)))i++;
-  if(k<1e9){clearTimeout(CAP.t);CAP.t=setTimeout(function(){capReveal(1e9)},2500)}else clearTimeout(CAP.t);
-  if(i<=CAP.shown)return;CAP.shown=i;$("capText").textContent=t.slice(0,i);var cb=$("capBody");cb.scrollTop=cb.scrollHeight}
+  clearInterval(CAP.ty);if(k<1e9){clearTimeout(CAP.t);CAP.t=setTimeout(capType,2500)}else clearTimeout(CAP.t);
+  if(i<=CAP.shown)return;CAP.shown=i;$("capText").textContent=t.slice(0,i);capScroll()}
 function capSaid(){var si=whoAt(resp.segs,Math.max(0,resp.said-1));if(si<0||si!==resp.seg)return;var c=0;for(var j=0;j<si;j++)c+=resp.segs[j].n;capReveal(resp.said-c)}
 function setDot(id,cls){$(id).className="dot "+cls}
 
@@ -1326,7 +1336,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){if(SAFE)return;try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-15b";
+var BUILD="2026-12-15c";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
