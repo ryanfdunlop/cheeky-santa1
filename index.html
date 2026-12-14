@@ -422,7 +422,10 @@ function setDot(id,cls){$(id).className="dot "+cls}
    The agent marks other characters with voice tags: <MrsClaus>...</MrsClaus> and <Rusty>...</Rusty>.
    Untagged text is Santa. Audio tags like [chuckles] are performed, not shown. */
 var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa"};
+function fireRud(raw){var re=/<\s*rudolph\s*>([\s\S]*?)<\s*\/\s*rudolph\s*>/gi,m;
+  while((m=re.exec(raw||""))){var a=m[1].toLowerCase();rudolph(/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
 function segments(raw){
+  raw=(raw||"").replace(/<\s*rudolph\s*>[\s\S]*?(<\s*\/\s*rudolph\s*>|$)/gi," ");
   var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
   function push(who,t){t=t.replace(/\[[^\]]*\]/g," ").replace(/<[^>]*>/g," ").replace(/\s*[\u2014\u2013]\s*/g,", ").replace(/\s+/g," ").trim();
     if(!t)return;var n=t.replace(/\s/g,"").length;
@@ -523,6 +526,7 @@ async function startCall(){
       if(!m)return;
       if(m.source==="user"){$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
       if(m.source==="ai"){
+        fireRud(m.message);
         if(textOnly){var s=segments(m.message||"");sayPhone(s);return}
         if(!resp.raw||segments(m.message||"").length>=resp.segs.length)setRaw(m.message||"");
         if(resp.seg<0)showSeg(0);
