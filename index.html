@@ -458,7 +458,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </select>
       <div class="adultok" id="adultOk" hidden>
         <p id="adultQ">Is everyone on this call 18 or older and happy with adult humour?</p>
-        <input id="adultCode" class="field sel wide" type="password" inputmode="numeric" autocomplete="off" placeholder="Passcode" hidden>
+        <input id="adultCode" class="field sel wide" type="password" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="Passcode" style="font-size:22px;min-height:52px;text-align:center;letter-spacing:.3em" hidden>
         <div class="row"><button type="button" class="wide" id="adultYes">Yes, all 18+</button><button type="button" class="wide" id="adultNo">Cancel</button></div>
       </div>
       <p class="hint" id="audHint">Locked once the call starts.</p>
