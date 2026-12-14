@@ -118,6 +118,7 @@
       c.__still = moving ? 0 : (c.__still || 0) + 1;
       if (c.state !== "running") {
         s.wakes++; s.lastWake = Date.now(); var was = c.state;
+        if (s.wakes % 6 === 1 && s.wakes > 1) log("keep: " + name + " still " + was + ", resume not answered yet (try " + s.wakes + ")");
         c.resume().then(function () { log("keep: " + name + " woke from " + was + ", now " + c.state); }, function (e) { log("keep: " + name + " resume refused " + (e && e.message)); });
       } else if (c.__still >= 3 && !c.__kick) {
         s.kicks++; s.lastWake = Date.now(); c.__kick = true; c.__still = 0; log("keep: " + name + " clock frozen while running, restarting it");
