@@ -63,6 +63,8 @@ var rareAt=now()+15000;
 /* motion state: everything is driven by elapsed time, nothing by frame counts */
 var DT=33,prevT=0,shape=0,shapeAt=0,blinkDur=140,twoBlink=false,lastR="",kickAt=-1e9,noseX=273,noseY=292;
 var M={b:0,x:0,r:0,talk:0,kick:0,px:0,py:0};
+/* nose glow show: boost 0..1.5 builds the light, flashAt fires a bright burst */
+var NOSE={boost:0,want:0,flashAt:-1e9,flashK:1};
 var RAD=.017453;
 function ease(q){q=q<0?0:q>1?1:q;return q*q*(3-2*q)}
 /* mouth shape from the smoothed voice level, with hysteresis and a short hold so it never chatters:
@@ -269,11 +271,19 @@ function rudolph(c,t){
   c.translate(225+M.x+(no?wave*17:0),560-288*sy-1.2*M.talk+(nod?wave*16:0));
   c.rotate((no?wave*.065:0)+deerState.lean+M.r*.8*RAD);c.scale(1.16*(1+.002*M.b),1.16*(1+sy));c.translate(-264,-264);
   c.drawImage(mixTo(deerMix,art.rudolph[frame],frame,"deer",t,45),0,0,512,512);
-  var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0));
-  var light=c.createRadialGradient(x,y,2,x,y,47+strength*45);
+  NOSE.boost+=(NOSE.want-NOSE.boost)*(1-Math.exp(-DT/(NOSE.want>NOSE.boost?60:260)));
+  var fq=(t-NOSE.flashAt)/520,fl=fq>=0&&fq<1?NOSE.flashK*Math.pow(1-fq,2):0,bo=NOSE.boost+fl;
+  var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0)+bo);
+  var light=c.createRadialGradient(x,y,2,x,y,47+strength*45+bo*120);
   light.addColorStop(0,"#ffac8c");light.addColorStop(.24,"#ff1414");light.addColorStop(.54,"#ff121274");light.addColorStop(1,"#ff000000");
-  c.globalAlpha=strength;c.globalCompositeOperation="screen";c.fillStyle=light;c.fillRect(x-100,y-100,200,200);
+  c.globalAlpha=strength;c.globalCompositeOperation="screen";c.fillStyle=light;var R=100+bo*130;c.fillRect(x-R,y-R,2*R,2*R);
+  if(bo>.02){var hot=c.createRadialGradient(x,y,0,x,y,10+bo*26);hot.addColorStop(0,"#ffe6dc");hot.addColorStop(.35,"#ff5a46");hot.addColorStop(1,"#ff201000");
+    c.globalAlpha=Math.min(.9,bo*.6);c.fillStyle=hot;c.fillRect(x-60,y-60,120,120)}
   c.restore();
+  /* the whole room catches the red light as it builds, and blooms on a flash */
+  if(bo>.05){c.save();c.globalCompositeOperation="screen";var room=c.createRadialGradient(225,380,20,225,380,520);
+    room.addColorStop(0,"rgba(255,30,20,"+Math.min(.42,bo*.22+fl*.25)+")");room.addColorStop(1,"rgba(110,0,0,0)");c.fillStyle=room;c.fillRect(0,0,450,800);
+    if(fl>.05){c.globalAlpha=Math.min(.45,fl*.3);c.fillStyle="#ff3a28";c.fillRect(0,0,450,800)}c.restore()}
 }
 var EDGES={elf:[
  "M0 378 Q10 351 35 344 Q58 304 107 329 Q160 261 210 327 L228 370 L197 418 H0Z",
@@ -494,11 +504,12 @@ var NP={
   retro:function(id){return id===turn&&id>closed?memory():false},
   star:function(){if(SKY.indexOf(S.location)<0||meteorStart>=0)return false;meteorStart=now();meteorDir=-meteorDir;return true},
   onstar:null,
+  glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
   interrupt:function(){
     closed=turn;until=0;reaction="";external=0;
     if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   },
-  end:function(){
+  end:function(){NOSE.want=0;NOSE.flashAt=-1e9;
     NP.interrupt();sips=0;storyUsed=[];startAt=0;
     NP.pause();
     if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
