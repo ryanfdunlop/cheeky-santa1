@@ -28,7 +28,7 @@ pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monos
 </head>
 <body>
 <h1>North Pole phone line test</h1>
-<p>Four short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
+<p>Eight short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
 
 <div id="tests"></div>
 
@@ -46,17 +46,21 @@ pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monos
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
-<script src="northpole/diag.js?v=1"></script>
+<script src="northpole/diag.js?v=4"></script>
 <script>
 var AGENT="agent_2901m9rz3ctjfc188h09969zsta1";
 var LINE="<Operator>Hello, this is Twinkle at the North Pole switchboard, running a line test. I am going to count for you. One. Two. Three. Four. Five. Six. Seven. Eight. If you heard every number, the line is working. Merry Christmas, sweetie!</Operator>";
 var TESTS=[
+ {id:"H",name:"Test 8: hold the greeting, then play",note:"NEW, run this one. Same as Test 5, but Twinkle waits 3 seconds for the phone to settle before she starts, so nothing should be chopped.",type:"websocket",keep:true,hold:3000},
+ {id:"G",name:"Test 7: one microphone for the whole call",note:"NEW, run this one first. Opens the microphone once, waits 5 seconds, and the call reuses that same microphone instead of opening it again.",type:"websocket",keep:true,premic:true,onemic:true},
  {id:"A",name:"Test 1: plain call",note:"The call on its own, nothing else on the page.",type:"websocket"},
  {id:"B",name:"Test 2: call with room sounds",note:"The same call with a background sound playing, like the Santa page does.",type:"websocket",bed:true},
  {id:"C",name:"Test 3: the other call type",note:"A different way of carrying the sound (WebRTC).",type:"webrtc"},
- {id:"D",name:"Test 4: plain call, direct speaker",note:"The first call again, with the voice sent straight to the speaker.",type:"websocket",direct:true}
+ {id:"D",name:"Test 4: plain call, direct speaker",note:"The first call again, with the voice sent straight to the speaker.",type:"websocket",direct:true},
+ {id:"E",name:"Test 5: call with wake-up guard",note:"The plain call, but the page keeps waking the sound back up. Expect a rough start, then listen for whether it settles.",type:"websocket",keep:true},
+ {id:"F",name:"Test 6: microphone first, then call",note:"Opens the microphone, waits 6 seconds for the phone to settle, then calls with the wake-up guard. This is the one I expect to sound right.",type:"websocket",keep:true,premic:true}
 ];
-var RES={},cur=null,conv=null,busy=false,endT=null,bedCtx=null,bedStop=null,wake=null;
+var RES={},cur=null,conv=null,busy=false,endT=null,bedCtx=null,bedStop=null,wake=null,held=null,gumWas=null;
 function $(i){return document.getElementById(i)}
 TESTS.forEach(function(t){var d=document.createElement("div");d.className="card";
   d.innerHTML='<h2>'+t.name+'<span class="res" id="r'+t.id+'" hidden></span></h2><small>'+t.note+'</small><button id="b'+t.id+'">Start '+t.name.split(":")[0].toLowerCase()+'</button><div class="state" id="s'+t.id+'"></div>';
@@ -74,13 +78,19 @@ function bed(on){
 }
 async function run(t){
   if(busy)return;lock(true);cur=t;$("ask").style.display="none";
-  NPDiag.install();NPDiag.opts.direct=!!t.direct;NPDiag.opts.rescue=true;NPDiag.log("==== "+t.name+" ====");
+  NPDiag.install();NPDiag.opts.direct=!!t.direct;NPDiag.opts.keep=!!t.keep;NPDiag.opts.hold=t.hold||0;NPDiag.opts.rescue=!t.keep;NPDiag.log("==== "+t.name+" ====");
   if(!window.ElevenLabsClient){say(t,"The call system did not load. Check your signal and reload.");lock(false);return}
+  if(t.premic){
+    try{say(t,"Opening the microphone...");held=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:{ideal:1}}});
+      if(t.onemic){var md=navigator.mediaDevices;gumWas=md.getUserMedia;md.getUserMedia=function(){NPDiag.log("mic reuse: handed the call a copy of the open microphone");return Promise.resolve(held.clone())}}
+      for(var n=t.onemic?5:6;n>0;n--){say(t,"Microphone is open. Letting the phone settle: "+n);await new Promise(function(r){setTimeout(r,1000)})}
+    }catch(e){say(t,"Microphone was refused: "+(e&&e.name));RES[t.id]={heard:"mic refused",v:"none"};mark(t,false,"failed");done();return}
+  }
   say(t,"Connecting. This takes about 5 seconds on a phone...");
   if(t.bed){bed(true);try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
   var heard=false;
   try{
-    conv=await ElevenLabsClient.Conversation.startSession({agentId:AGENT,connectionType:t.type,
+    conv=await ElevenLabsClient.Conversation.startSession({agentId:AGENT,connectionType:t.type,connectionDelay:t.premic?{android:0,ios:0,default:0}:undefined,
       dynamicVariables:{caller_name:"friend",cheekiness:"MILD.",opening:LINE},
       onConnect:function(){say(t,"Connected. Listen...")},
       onModeChange:function(m){if(m&&m.mode==="speaking"){heard=true;say(t,"Twinkle is talking. Listen to the end...")}
@@ -93,7 +103,9 @@ async function run(t){
 var finishing=false;
 async function finish(t){
   if(finishing||cur!==t)return;finishing=true;clearTimeout(endT);
-  var s=NPDiag.state.s||{};RES[t.id]={v:NPDiag.state.verdict||"none",got:(s.got||0).toFixed(1),played:(s.played||0).toFixed(1),stalls:s.stalls||0,rescued:(s.rescued||"").trim()||"none"};
+  var s=NPDiag.state.s||{};RES[t.id]={v:NPDiag.state.verdict||"none",got:(s.got||0).toFixed(1),played:(s.played||0).toFixed(1),stalls:s.stalls||0,rescued:(s.rescued||"").trim()||"none",wakes:(s.wakes||0)+"/"+(s.kicks||0)};
+  try{if(gumWas){navigator.mediaDevices.getUserMedia=gumWas;gumWas=null}}catch(e){}
+  try{if(held){held.getTracks().forEach(function(x){x.stop()});held=null}}catch(e){}
   var c=conv;conv=null;try{if(c)await c.endSession()}catch(e){}
   bed(false);try{if(wake){wake.release();wake=null}}catch(e){}
   say(t,"Test finished.");finishing=false;
@@ -105,7 +117,7 @@ function done(){cur=null;lock(false);$("out").textContent=report()}
 $("yes").addEventListener("click",function(){answer(true)});$("no").addEventListener("click",function(){answer(false)});
 function report(){
   var L=["PHONE TEST RESULTS"];
-  TESTS.forEach(function(t){var r=RES[t.id];L.push(t.id+" "+t.name.replace(/^Test \d: /,"")+": "+(r?"heard all="+r.heard+", played "+r.played+"s of "+r.got+"s, stalls "+r.stalls+", rescue "+r.rescued+", verdict "+r.v:"not run"))});
+  TESTS.forEach(function(t){var r=RES[t.id];L.push(t.id+" "+t.name.replace(/^Test \d: /,"")+": "+(r?"heard all="+r.heard+", played "+r.played+"s of "+r.got+"s, stalls "+r.stalls+", rescue "+r.rescued+", wake-ups/restarts "+(r.wakes||"0/0")+", verdict "+r.v:"not run"))});
   return L.join("\n")+"\n\n"+NPDiag.report();
 }
 $("copy").addEventListener("click",function(){$("out").textContent=report();NPDiag.copy(report(),$("copy"))});
