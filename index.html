@@ -28,8 +28,29 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
 .app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
 .stage{position:relative;flex:1 1 auto;min-height:130px;background:#3b5f73;overflow:hidden}
 .stage svg{display:block;width:100%;height:100%}
+/* velvet curtain over the stage until the call starts */
+.curtain{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.drape{position:absolute;top:0;bottom:0;width:52%;transition:transform 1.3s cubic-bezier(.65,0,.25,1);
+  background:
+    linear-gradient(180deg,rgba(255,220,200,.10),rgba(0,0,0,0) 25%,rgba(0,0,0,0) 70%,rgba(0,0,0,.45)),
+    repeating-linear-gradient(90deg,#3d020a 0,#6f0915 3.5%,#a3142a 7%,#c42136 8.5%,#8a0e1f 11%,#4f030d 14%);
+  box-shadow:inset 0 0 40px rgba(0,0,0,.55)}
+.drape.left{left:0;border-right:2px solid #2a0106}
+.drape.right{right:0;border-left:2px solid #2a0106}
+.curtain.open .drape.left{transform:translateX(-102%)}
+.curtain.open .drape.right{transform:translateX(102%)}
+.valance{position:absolute;left:-2%;right:-2%;top:0;height:22%;display:flex;align-items:center;justify-content:center;transition:transform 1.3s cubic-bezier(.65,0,.25,1) .15s;
+  background:
+    radial-gradient(ellipse 9% 60% at 50% 100%,rgba(0,0,0,.45),transparent 70%) 0 0/12.5% 100% repeat-x,
+    repeating-linear-gradient(90deg,#5e0712 0,#9c1326 3%,#bf2034 4.5%,#7d0b1a 7%,#5e0712 8.333%);
+  border-bottom:7px solid #d9a93f;box-shadow:0 6px 14px rgba(0,0,0,.6),inset 0 -10px 18px rgba(0,0,0,.4);}
+.valance span{font-family:var(--font-display);font-size:clamp(30px,10vw,46px);color:#f6d27a;letter-spacing:1px;
+  text-shadow:0 2px 0 #7a4b0c,0 0 14px rgba(255,210,120,.55),0 4px 10px rgba(0,0,0,.7)}
+.curtain.open .valance{transform:translateY(-105%)}
+@media (prefers-reduced-motion:reduce){.drape,.valance{transition-duration:.01s}}
+.callover{z-index:2}
 .callover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;
-  padding:16px 16px 22px;background:linear-gradient(rgba(10,16,22,.35),rgba(10,16,22,.88) 70%);text-align:center}
+  padding:16px 16px 22px;background:linear-gradient(rgba(10,16,22,0) 22%,rgba(10,16,22,.35) 45%,rgba(10,16,22,.85) 80%);text-align:center}
 .callover p{margin:0}
 .incoming{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#b9c9d6;animation:pulse 1.4s steps(2) infinite}
 .bigname{font-family:var(--font-display);font-size:38px;line-height:1.05;color:#fff}
@@ -312,6 +333,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 
       <rect width="400" height="500" filter="url(#grain)" opacity=".5" pointer-events="none"/>
     </svg>
+    </div>
+    <div class="curtain" id="curtain" aria-hidden="true">
+      <div class="drape left"></div><div class="drape right"></div>
+      <div class="valance"><span>The North Pole</span></div>
     </div>
     <div class="callover" id="callover">
       <p class="incoming" id="incoming">Incoming call</p>
@@ -647,7 +672,7 @@ function v4Load(){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var cv=document.createElement("canvas");cv.id="v4Canvas";cv.setAttribute("aria-hidden","true");$("artSlot").appendChild(cv);
     V4.np=np;np.onstar=function(){if(status==="connected")ctx("(A shooting star just crossed the sky behind you. If the caller mentions it, ask what they wished for and let them keep it secret.)")};
-    return np.init(cv,v4Settings()).then(function(){applyV4Visible();np.setup({fps:15});np.start();return np});
+    return np.init(cv,v4Settings()).then(function(){applyV4Visible();np.setup({fps:15});np.start();if(status==="idle"&&!$("curtain").classList.contains("open"))np.pause();return np});
   });
   return V4.loading;
 }
@@ -657,7 +682,7 @@ function v4Settings(){
   return {character:from,tier:V4.tier,location:V4.room,snow:store.get("snow","1")==="1",ambience:+store.get("amb","75")/100,intensity:+store.get("pow","74")/100};
 }
 function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas");if(c)c.style.display=V4.on?"":"none";
-  if(V4.np){if(V4.on)V4.np.resume();else V4.np.pause()}}
+  if(V4.np){if(V4.on&&$("curtain").classList.contains("open"))V4.np.resume();else V4.np.pause()}}
 function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
 V4.speaker=function(who){
   if(!v4Ready()||!who||who==="none")return;
@@ -809,7 +834,10 @@ function startTimer(){t0=Date.now();warned=false;LIMIT=Math.min(600,Math.max(60,
   if(x>=LIMIT&&status==="connected"){hangUp();caption("none","That's the end of the call. Tap Call back to ring Santa again.");return}
   callState("North Pole, "+Math.floor(x/60)+":"+String(x%60).padStart(2,"0"))},1000);callState("North Pole, 0:00")}
 function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
-function showOver(again){$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
+function curtain(open){var c=$("curtain");c.classList.toggle("open",!!open);
+  if(!V4.np)return;clearTimeout(V4.curT);
+  if(open){V4.np.resume()}else V4.curT=setTimeout(function(){if(status==="idle"&&!$("curtain").classList.contains("open"))V4.np.pause()},1500)}
+function showOver(again){curtain(false);$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
 /* who is on the line: one of the cast rings you, or you ring the switchboard */
 var FROM={santa:{name:"Santa Claus",av:"S"},mrs:{name:"Mrs. Claus",av:"M"},rusty:{name:"Rusty the Elf",av:"R"},rudolph:{name:"Rudolph",av:"R"},operator:{name:"North Pole Switchboard",av:"NP"}};
 var from=store.get("from","santa");if(!FROM[from])from="santa";
@@ -867,7 +895,7 @@ async function startCall(){
   var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
-  status="connecting";$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
+  status="connecting";curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
