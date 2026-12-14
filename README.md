@@ -46,16 +46,24 @@ Window API: `NorthPole.setup({character, tier, location, snow, ambience, intensi
 
 The page calls it through `snd(...)` in `index.html`, which does nothing if the script is missing.
 
-## Santa Studio v5 rig (behind a switch)
+## Studio 7.3 rig (behind a switch)
 
-`northpole/rig.js` is the Santa rig from Santa Studio v5: the painting is warped on a WebGL mesh (brows, cheeks, lip
-corners, jaw and beard on springs), the eyelids slide over the eye, and the lips make each word's shapes.
+`northpole/rig.js` is the character rig from North Pole Studio 7.3 (it began as Santa Studio v5), ported for calls.
+The paintings are warped on a WebGL mesh (brows, cheeks, lip corners, jaw, beard, ears), the eyelids slide over the
+eye, and the lips make each word's shapes. It covers Santa, Mrs. Claus, Rusty and Rudolph and uses the art already in
+`northpole/`.
 
-- Switch: Settings, New Santa animation (test). Or open the page once with `?rig=1` / `?rig=0`. Off by default.
-- `NorthPole.script(who, text)` is for connections that send no letter times (the Android app): the rig follows the
-  words by ear, pacing them while the voice sounds and closing the mouth when it is quiet.
-- Santa only for now. The other characters, and any phone without WebGL, keep the classic picture.
-- `NorthPole.speech(who, chars, times, end)` gives the rig the letters of a piece of audio and when each is heard
-  (the call page does this in `onAlign`). `NorthPole.speech(null)` clears it. `NorthPole.rig()` returns its state.
-- With the switch on, Santa's cookie, milk and gingerbread use the rig's own arm, bite and crumbs.
+- Switch: Settings, New cast animation (test). Or open the page once with `?rig=1` / `?rig=0`. Off by default.
+  Without WebGL, or with the switch off, the classic picture stays.
+- `northpole.js` still owns the frame loop, the rooms, the lighting, the nose show and the API. It calls
+  `rig.render()` once a frame from `portrait()`; there is no second animation loop and no browser voice.
+- Lips: `NorthPole.speech(who, chars, times, end)` gives the rig the letters of a piece of audio and when each is
+  heard (the call page does this in `onAlign`). `NorthPole.script(who, text)` is the fallback when no times arrive:
+  the rig follows the words by ear. `NorthPole.speech(null)` clears. `NorthPole.rig()` returns its state.
+- Moods: the call's mood names are mapped to the studio's in `MOODS` (Santa) and `GUEST` (the others). Rudolph's
+  Yes and No, Mrs. Claus's Knowing and Laughing, and Rusty's Laughing and Shocked also start a gesture.
+- Treats: Santa's cookie, milk and gingerbread use his own arm and connected glove. Rusty's spiked eggnog (adult
+  tiers only, same gate as before) uses the rig; his cookie and milk keep the classic painted frames.
+- Rudolph's nose light, glow show and room glow are the existing ones, drawn at the rig's nose position.
+- Not ported: the studio's Twinkle switchboard, face fit tool, portrait import, fly preview and demo voice.
 - `santa-studio/` is the stand-alone studio page the rig came from.
