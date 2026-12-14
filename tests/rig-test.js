@@ -41,11 +41,13 @@ await I(()=>{__conv.speak=false;__conv.o.onInterruption&&__conv.o.onInterruption
 const b1=await rig();log('B.afterInterrupt',b1&&{words:b1.words,jawShut:b1.jaw<.08});
 // ---- C: Mrs. Claus takes over, the picture and the lips follow her
 ms=await I(()=>__say("<MrsClaus>Hello dear, a wooden train is a lovely idea.</MrsClaus>",70));await p.waitForTimeout(900);
-const c1=await rig();await shot('C-mrs-talk');log('C.mrs',{char:await I(()=>NorthPole.options().character),rig:c1&&{who:c1.who,words:c1.words,jawOpen:c1.jaw>.03}});
+let c1=await rig(),cp=0;for(let k=0;k<10;k++){await p.waitForTimeout(90);const r=await rig();if(r){c1=r.words?r:c1;cp=Math.max(cp,r.jaw)}}await shot('C-mrs-talk');log('C.mrs',{char:await I(()=>NorthPole.options().character),rig:c1&&{who:c1.who,words:c1.words,jawOpen:cp>.03}});
 await p.waitForTimeout(ms+800);
 // ---- D: Rudolph nods, then the picture goes back
-log('D.nod',await I(()=>__conv.o.clientTools.rudolph({action:'nod'})));await p.waitForTimeout(1200);
-const d1=await rig();await shot('D-rudolph-nod');log('D.rudolph',{char:await I(()=>NorthPole.options().character),rig:d1&&{who:d1.who,gesture:d1.gesture}});
+log('D.nod',await I(()=>__conv.o.clientTools.rudolph({action:'nod'})));
+/* the nod waits for a pause in the talking, so wait for the cut and sample the gesture as it plays */
+let d1=null;for(let k=0;k<40;k++){await p.waitForTimeout(100);const r=await rig();if(r&&r.who==='rudolph'&&r.gesture){d1=r;break}}
+if(!d1)d1=await rig();await shot('D-rudolph-nod');log('D.rudolph',{char:await I(()=>NorthPole.options().character),rig:d1&&{who:d1.who,gesture:d1.gesture}});
 await p.waitForTimeout(2500);log('D.back',await I(()=>NorthPole.options().character));
 // ---- E: Santa eats a cookie through the snack tool, if the page offers one
 log('E.tools',await I(()=>Object.keys(__conv.o.clientTools)));
