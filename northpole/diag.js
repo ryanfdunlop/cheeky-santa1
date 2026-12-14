@@ -7,7 +7,7 @@
    opts: rescue (try to restart stalled sound), direct (play straight to the speaker, skipping the audio player). */
 (function () {
   "use strict";
-  var T0 = Date.now(), LOG = [], CTX = [], D = { opts: { rescue: true, direct: false }, verdict: "", conv: null, timer: null, s: null, onVerdict: null };
+  var T0 = Date.now(), LOG = [], CTX = [], D = { opts: { rescue: true, direct: false, keep: false }, verdict: "", conv: null, timer: null, s: null, onVerdict: null };
   function t() { return ((Date.now() - T0) / 1000).toFixed(1); }
   function log(m) { var line = t() + " " + m; LOG.push(line); if (LOG.length > 400) LOG.splice(0, 50); try { console.log("[diag] " + line); } catch (e) {} paint(); }
   function safe(f, d) { try { var v = f(); return v === undefined ? d : v; } catch (e) { return d; } }
@@ -61,8 +61,8 @@
     var real = EL.Conversation.startSession.bind(EL.Conversation); EL.Conversation.__np = true;
     EL.Conversation.startSession = function (o) {
       o = Object.assign({}, o || {});
-      var s = D.s = { chunks: 0, bytes: 0, lastChunk: 0, mode: "", spoke: 0, speakStart: 0, type: o.connectionType || "default", stalls: 0, rescued: "", lagMax: 0 };
-      D.verdict = ""; D.direct = false; log("call start type=" + s.type + (D.opts.direct ? " direct" : "") + (o.textOnly ? " textOnly" : ""));
+      var s = D.s = { chunks: 0, bytes: 0, lastChunk: 0, mode: "", spoke: 0, speakStart: 0, type: o.connectionType || "default", stalls: 0, rescued: "", lagMax: 0, wakes: 0, kicks: 0, lastWake: 0 };
+      D.verdict = ""; D.direct = false; log("call start type=" + s.type + (D.opts.direct ? " direct" : "") + (D.opts.keep ? " keep" : "") + (o.textOnly ? " textOnly" : ""));
       function wrap(name, fn) { var u = o[name]; o[name] = function (a, b) { try { fn(a, b); } catch (e) {} if (u) return u.apply(this, arguments); }; }
       wrap("onAudio", function (b64) { s.chunks++; s.bytes += Math.floor(String(b64).length * 3 / 4); s.lastChunk = Date.now(); if (s.chunks === 1) log("first sound data arrived"); });
       wrap("onModeChange", function (m) { var mode = m && m.mode; if (mode === s.mode) return; if (s.mode === "speaking" && s.speakStart) s.spoke += Date.now() - s.speakStart; s.mode = mode; s.speakStart = mode === "speaking" ? Date.now() : 0; log("mode " + mode); });
@@ -95,6 +95,7 @@
       var vol = safe(function () { return c.getOutputVolume(); }, 0), speaking = s.mode === "speaking";
       var got = s.bytes / s.bps / s.rate, played = (s.spoke + (s.speakStart ? now - s.speakStart : 0)) / 1000;
       s.got = got; s.played = played; s.vol = vol;
+      if (D.opts.keep) keep([["speaker", oc, oMove], ["mic", ic, iMove]], s);
       var why = "";
       if (speaking) {
         if (oc && oc.state !== "running") why = "speaker context is " + oc.state;
@@ -103,12 +104,26 @@
         else if (el && !D.direct && !eMove) why = "audio player is not advancing";
         else if (vol < 0.002) { quiet++; if (quiet >= 4) why = "sound data is playing as silence"; } else quiet = 0;
       } else if (s.chunks && got - played > 1.5 && now - s.lastChunk > 1500 && s.mode === "listening" && played < got * 0.5) why = "speaker stopped early with sound left over";
-      if (ic && ic.state !== "running") log("mic context is " + ic.state);
+      if (ic && ic.state !== "running" && !D.opts.keep && !s.micSaid) { s.micSaid = true; log("mic context is " + ic.state + " (and stays so unless a later line says otherwise)"); }
       if (why) {
-        bad++; if (bad === 2) { s.stalls++; verdict("voice stalled: " + why + " (heard " + played.toFixed(1) + "s of " + got.toFixed(1) + "s)"); if (D.opts.rescue) rescue(oc, el, why); }
+        bad++; if (bad === 2 || (D.opts.keep && bad % 8 === 0)) { s.stalls++; verdict("voice stalled: " + why + " (heard " + played.toFixed(1) + "s of " + got.toFixed(1) + "s)"); if (D.opts.rescue) rescue(oc, el, why); }
       } else { if (bad >= 2 && speaking) log("sound is moving again"); bad = 0; }
       last = { ot: ot, et: et, it: it, at: now }; paint();
     }, 500);
+  }
+  /* wake-up guard: every half second, resume any context the phone put to sleep; restart one whose clock has frozen */
+  function keep(list, s) {
+    list.forEach(function (x) {
+      var name = x[0], c = x[1], moving = x[2]; if (!c || c.state === "closed") return;
+      c.__still = moving ? 0 : (c.__still || 0) + 1;
+      if (c.state !== "running") {
+        s.wakes++; s.lastWake = Date.now(); var was = c.state;
+        c.resume().then(function () { log("keep: " + name + " woke from " + was + ", now " + c.state); }, function (e) { log("keep: " + name + " resume refused " + (e && e.message)); });
+      } else if (c.__still >= 3 && !c.__kick) {
+        s.kicks++; s.lastWake = Date.now(); c.__kick = true; c.__still = 0; log("keep: " + name + " clock frozen while running, restarting it");
+        c.suspend().then(function () { return c.resume(); }).then(function () { c.__kick = false; log("keep: " + name + " restarted, now " + c.state); }, function (e) { c.__kick = false; log("keep: " + name + " restart failed " + (e && e.message)); });
+      }
+    });
   }
   function stopWatch() { if (D.timer) { clearInterval(D.timer); D.timer = null; } }
   /* play straight from the speaker context, bypassing the hidden audio player the SDK uses */
@@ -130,7 +145,7 @@
       "ua " + n.userAgent,
       "screen " + screen.width + "x" + screen.height + " dpr " + window.devicePixelRatio + " mem " + (n.deviceMemory || "?") + " cores " + (n.hardwareConcurrency || "?"),
       "verdict " + (D.verdict || "none"),
-      "last call: type " + s.type + ", sound received " + (s.got || 0).toFixed(1) + "s in " + (s.chunks || 0) + " pieces, played " + (s.played || 0).toFixed(1) + "s, stalls " + (s.stalls || 0) + ", rescue" + (s.rescued || " none") + ", worst page stall " + ((s.lagMax || 0) / 1000).toFixed(1) + "s",
+      "last call: type " + s.type + ", sound received " + (s.got || 0).toFixed(1) + "s in " + (s.chunks || 0) + " pieces, played " + (s.played || 0).toFixed(1) + "s, stalls " + (s.stalls || 0) + ", rescue" + (s.rescued || " none") + ", wake-ups " + (s.wakes || 0) + ", restarts " + (s.kicks || 0) + (s.lastWake ? ", last one " + ((s.lastWake - T0) / 1000).toFixed(1) : "") + ", worst page stall " + ((s.lagMax || 0) / 1000).toFixed(1) + "s",
       "contexts " + CTX.map(function (x) { return "ctx" + x.id + ":" + x.c.sampleRate + ":" + x.c.state; }).join(" "),
       "--- log ---"];
     return head.concat(LOG.slice(-220)).join("\n");
