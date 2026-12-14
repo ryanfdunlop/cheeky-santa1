@@ -69,7 +69,7 @@ function ease(q){q=q<0?0:q>1?1:q;return q*q*(3-2*q)}
    0 quiet, 2 or 4 mid shapes, 3 wide */
 function voiced(t){
   var want=amp>(shape===3?.52:.62)?3:amp>(shape?.09:.14)?(Math.sin(t*.014)>.6?4:2):0;
-  if(want!==shape&&t-shapeAt>=(want?75:55)){shape=want;shapeAt=t}
+  if(want!==shape&&t-shapeAt>=(want?50:45)){shape=want;shapeAt=t}
   return shape;
 }
 /* blink envelope 0..1: quick close, slower open */
