@@ -53,13 +53,13 @@
      - the server announces each change of voice just before that voice's sound ("speaker" events);
      - the app measures the real sound about 30 times a second.
      From those it feeds the page small timed pieces of the script, so its own face, caption and mouth code runs as on the web. */
-  var MS = 62;                       /* voiced milliseconds per letter, a starting guess; learned per voice as the call goes on */
+  var MS = 66;                       /* voiced milliseconds per letter, a starting guess; learned per voice as the call goes on */
   var VOICES = { K2MQONlpJQznawziKuWo: "santa", oziQoZpSgDi5vLkJazOA: "mrsclaus", Iw4KWgUfWFXGpTYoe1rf: "operator", dUcL4DScwPcskBKlSFYE: "rusty", oU6B2ayNaxkNVzjhzslA: "rudolph" };
   var rate = {}, text = "", segs = [], segIdx = 0, fed = 0, voiced = 0, lastTick = 0, lastLoud = 0, quietFrom = 0, loudOn = false;
-  var mode = "listening", gotStart = false, spkSeen = false, spkCount = 0, pendingSpk = null, started = false, tickT = null, t0 = 0, trace = [];
+  var mode = "listening", gotStart = false, spkSeen = false, spkCount = 0, learned = false, pendingSpk = null, started = false, tickT = null, t0 = 0, trace = [];
   function tr(code, x) { if (trace.length < 420) trace.push(Math.round(performance.now() - t0) + code + (x == null ? "" : x)) }
   function short(t, n) { return String(t || "").replace(/\s+/g, " ").slice(0, n) }
-  function traceText() { var out = "APPDIAG v3 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
+  function traceText() { var out = "APPDIAG v4 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
   window.__santaTrace = traceText;
   function clean(t) { return String(t).replace(/\[[^\]]*\]/g, " ").replace(/<[^>]*>/g, " ").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim() }
   function parse(raw) {
@@ -70,8 +70,13 @@
     if (last < raw.length) push("santa", raw.slice(last));
     return out;
   }
-  function setText(raw) { text = raw; segs = parse(raw) }
-  function newReply() { text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; spkCount = 0; pendingSpk = null; started = false }
+  /* where in a part's lines a pause is likely: after each comma or sentence end, as a share of the lines */
+  function marks(t) { var out = [], re = /[,.!?;:]+["')]*\s+/g, m; while ((m = re.exec(t))) out.push((m.index + m[0].length) / t.length); return out }
+  function setText(raw) {
+    var old = segs; text = raw; segs = parse(raw);
+    for (var i = 0; i < segs.length; i++) { segs[i].b = marks(segs[i].text); if (old[i] && old[i].step && old[i].who === segs[i].who) segs[i].step = old[i].step }
+  }
+  function newReply() { text = ""; segs = []; segIdx = 0; fed = 0; voiced = 0; spkCount = 0; pendingSpk = null; started = false; learned = false }
   function resetSync() { newReply(); lastLoud = 0; quietFrom = 0; loudOn = false; gotStart = false; mode = "listening" }
   function give(s, str, step) {
     var chars = str.split(""), st = [], du = [], i;
@@ -79,15 +84,24 @@
     var a = { chars: chars, char_start_times_ms: st, char_durations_ms: du };
     call(s.opts.onAudioAlignmentPlayback, { alignment: a }); call(s.opts.onAudioAlignment, { alignment: a });
   }
-  function msOf(seg) { return rate[seg.who] || MS }
+  function msOf(seg) {
+    if (seg.step) return seg.step; if (rate[seg.who]) return rate[seg.who];
+    var n = 0, sum = 0, k; for (k in rate) { n++; sum += rate[k] } return n ? sum / n : MS;
+  }
   /* move to the next character's lines: finish the old lines at once so the page's place in the script is exact, then start the new ones */
   function nextSeg(s, why) {
     var old = segs[segIdx]; if (!old || segIdx + 1 >= segs.length) return false;
-    if (voiced > 1500 && fed > 20) { var r = voiced / Math.max(fed, old.text.length * 0.9); rate[old.who] = Math.min(85, Math.max(45, ((rate[old.who] || MS) + r) / 2)) }
+    learn(old);
     if (fed < old.text.length) give(s, old.text.slice(fed), 0);
     segIdx++; fed = 0; voiced = 0; pendingSpk = null;
     tr("S", why + segs[segIdx].who.slice(0, 3));
     return true;
+  }
+  /* how fast this voice really speaks: its voiced time over the letters it just said */
+  function learn(seg) {
+    if (!seg || seg.text.length < 25 || voiced < 1200) return;
+    var r = Math.min(90, Math.max(45, voiced / seg.text.length));
+    rate[seg.who] = rate[seg.who] ? (rate[seg.who] + r) / 2 : r; tr("R", seg.who.slice(0, 3) + Math.round(rate[seg.who]));
   }
   function feed(s) {
     var seg = segs[segIdx]; if (!seg) return;
@@ -104,14 +118,13 @@
     var now = performance.now(), dt = Math.min(120, now - (lastTick || now)); lastTick = now;
     var loud = now - lastLoud < 110;
     if (loudOn && now - lastLoud > 130) { loudOn = false; quietFrom = lastLoud; tr("-") }
-    if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); call(s.opts.onModeChange, { mode: "listening" }) }
+    if (mode === "speaking" && now - lastLoud > 1800) { mode = "listening"; tr("Ml"); if (started && segIdx === segs.length - 1 && !learned) { learned = true; learn(segs[segIdx]) } call(s.opts.onModeChange, { mode: "listening" }) }
     if (!started || !segs.length) return;
     if (loud) voiced += dt;
     var seg = segs[segIdx], more = segIdx + 1 < segs.length;
     if (more && seg) {
       var prog = voiced / (seg.text.length * msOf(seg));
-      if (spkCount) { if (pendingSpk && now - pendingSpk > 900) nextSeg(s, "t") }
-      else if (prog > 1.6) nextSeg(s, "x");
+      if (prog > 1.35) nextSeg(s, "x");
     }
     if (loud) feed(s);
   }
@@ -121,16 +134,21 @@
     lastLoud = now;
     if (!wasQuiet) return;
     if (mode !== "speaking") { mode = "speaking"; tr("Ms"); call(s.opts.onModeChange, { mode: "speaking" }) }
-    if (!started) { started = true; voiced = 0; fed = 0; segIdx = 0; if (pendingSpk && spkCount <= 1) pendingSpk = null; feed(s); return }
-    var seg = segs[segIdx];
-    if (!seg || segIdx + 1 >= segs.length) return;
-    if (spkCount) { if (pendingSpk) { nextSeg(s, "v"); feed(s) } }
-    else if (gap >= 140) {
-      /* no announcements from the server: judge by how much of these lines has been said when a pause ends */
-      var t = seg.text, lastBreak = Math.max(t.lastIndexOf(". ", t.length - 3), t.lastIndexOf("! ", t.length - 3), t.lastIndexOf("? ", t.length - 3)) / t.length;
-      var need = Math.max(0.78, Math.min(0.9, lastBreak + 0.45 * (1 - lastBreak)));
-      if (voiced / (t.length * msOf(seg)) >= need) { nextSeg(s, "g"); feed(s) }
-    }
+    if (!started) { started = true; voiced = 0; fed = 0; segIdx = 0; feed(s); return }
+    var seg = segs[segIdx], more = segIdx + 1 < segs.length;
+    if (!seg) return;
+    /* The server's voice change signal comes seconds before that voice is heard, so it cannot time the change.
+       The change is the first pause after nearly all of these lines have been said, at this voice's own speed. */
+    if (gap >= 100 && pauseAt(seg, more) && more) { nextSeg(s, "g"); feed(s) }
+  }
+  /* A pause just ended. Match it to the nearest likely pause in the lines. True when that is the end of this part.
+     Otherwise the match shows this voice's real speed so far, and the place in the lines is corrected to it. */
+  function pauseAt(seg, more) {
+    var len = seg.text.length, p = voiced / (len * msOf(seg)), best = more ? 1 : -1, d = more ? Math.abs(1 - p) : 9, i;
+    for (i = 0; i < seg.b.length; i++) if (seg.b[i] < 0.995 && Math.abs(seg.b[i] - p) < d) { d = Math.abs(seg.b[i] - p); best = seg.b[i] }
+    if (best === 1) return true;
+    if (best > 0 && best * len >= 18 && d < 0.3) { seg.step = Math.min(92, Math.max(42, voiced / (best * len))); tr("P", Math.round(best * 100) + "/" + Math.round(seg.step)) }
+    return false;
   }
 
   window.__santaEvent = function (name, o) {
@@ -157,7 +175,6 @@
         spkSeen = true; spkCount++;
         tr("V", (VOICES[o.voice_id] || String(o.voice_id || "?")).slice(0, 4));
         /* the first announcement of a reply is its first voice; each later one is a change of voice */
-        if (spkCount > 1 || started) pendingSpk = performance.now();
         break;
       case "interruption": tr("I"); newReply(); gotStart = false; call(opts.onInterruption, {}); break;
       case "alignment": break;
