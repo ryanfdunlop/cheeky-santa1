@@ -695,7 +695,7 @@ body.more ul.xtra{display:block!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
 <script src="northpole/sound.js?v=1"></script>
-<script src="northpole/comedy.js?v=11"></script>
+<script src="northpole/comedy.js?v=12"></script>
 <script>
 (function(){
 "use strict";
@@ -1191,6 +1191,7 @@ function syncFrom(again){
 document.querySelectorAll(".who-pick button").forEach(function(b){b.addEventListener("click",function(){if(status!=="idle")return;from=this.dataset.c;store.set("from",from);syncFrom(false)})});
 function cleanName(){return $("nameBox").value.trim().replace(/[<>\[\]{}]/g,"").slice(0,24)}
 function opening(){
+  try{if(window.NorthPoleComedy&&NorthPoleComedy.opening)return NorthPoleComedy.opening(from,V4.tier,cleanName())}catch(e){}
   var n=cleanName(),kid=V4.tier<=0,hi=n?" "+n:"";
   switch(from){
     case "mrs":return "<MrsClaus>Hello"+hi+", dear! It's Mrs. Claus. Santa is hiding from me in the kitchen, so I thought I'd ring you myself.</MrsClaus>";
@@ -1356,7 +1357,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){if(SAFE)return;try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-15-rig-3";
+var BUILD="2026-12-15-rig-4";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
