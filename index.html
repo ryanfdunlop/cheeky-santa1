@@ -469,6 +469,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         <option value="600">10 minutes</option>
       </select>
     </div>
+    <div><h3 id="sfxLbl">Sound effects</h3>
+      <div class="row">
+        <button type="button" class="wide" id="sfxBtn" aria-pressed="true" style="flex:1 1 0;width:auto">Sounds on</button><button type="button" class="sq" id="sfxTest">Test</button>
+      </div>
+      <label class="slide">Volume <input type="range" id="sfxSl" min="0" max="100" value="60"></label>
+      <p class="hint" id="sfxHint">Ringtone, room sounds and the switchboard. They drop back while someone is talking.</p>
+    </div>
     <div class="v4box"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
       <div class="opts" role="group" aria-labelledby="v4Lbl">
         <button type="button" id="v4Off" data-v="0" aria-pressed="true">Paper art</button>
@@ -657,6 +664,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
+<script src="northpole/sound.js?v=1"></script>
 <script src="northpole/comedy.js?v=4"></script>
 <script>
 (function(){
@@ -749,6 +757,11 @@ function restAll(){try{(ART.rest||svgRest)()}catch(e){}}
 /* ---------- Rudolph's nose sound: three original synth sounds, or a file the user picks (kept on this device only) ---------- */
 var actx=null,noseKind=store.get("nose","glow"),noseURL=null;
 function audioCtx(){if(!actx){var A=window.AudioContext||window.webkitAudioContext;if(A)actx=new A()}if(actx&&actx.state==="suspended")actx.resume();return actx}
+/* ---------- sound design (northpole/sound.js): ringtone, room sounds, Twinkle's switchboard. All made in the browser, no files.
+   snd() is safe to call even if that script did not load. Volume and mute live in Settings. ---------- */
+function snd(m,a,b){try{var s=window.NPSound;if(s&&s[m])return s[m](a,b)}catch(e){}}
+snd("init",audioCtx);snd("volume",+store.get("sfx","60")/100);snd("mute",store.get("sfxOff","0")==="1");
+function sndRoom(){return V4.on&&V4.room>=0?V4.room:0}
 function tone(c,o){var t=c.currentTime+(o.at||0),osc=c.createOscillator(),g=c.createGain();osc.type=o.type||"sine";
   osc.frequency.setValueAtTime(o.f0,t);osc.frequency.exponentialRampToValueAtTime(o.f1||o.f0,t+(o.glide||o.dur));
   if(o.vib){var l=c.createOscillator(),lg=c.createGain();l.frequency.value=o.vib;lg.gain.value=o.vdepth||12;l.connect(lg);lg.connect(osc.frequency);l.start(t);l.stop(t+o.dur)}
@@ -1011,7 +1024,7 @@ var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
 function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
-function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who)}}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who);snd("speaker",s.who)}}
 function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
@@ -1053,7 +1066,7 @@ function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
 function curtain(open){var c=$("curtain");c.classList.toggle("open",!!open);
   if(!V4.np)return;clearTimeout(V4.curT);
   if(open){V4.np.resume()}else V4.curT=setTimeout(function(){if(status==="idle"&&!$("curtain").classList.contains("open"))V4.np.pause()},1500)}
-function showOver(again){curtain(false);wakeOn(false);if(again&&$("lobby")){setTimeout(function(){if(status==="idle")lobby("pick")},1600)}$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
+function showOver(again){snd("end");curtain(false);wakeOn(false);if(again&&$("lobby")){setTimeout(function(){if(status==="idle")lobby("pick")},1600)}$("callover").style.display="";$("callover").classList.remove("oncall");syncFrom(again)}
 /* who is on the line: one of the cast rings you, or you ring the switchboard */
 var FROM={santa:{name:"Santa Claus",av:"S"},mrs:{name:"Mrs. Claus",av:"M"},rusty:{name:"Rusty the Elf",av:"R"},rudolph:{name:"Rudolph",av:"R"},operator:{name:"North Pole Switchboard",av:"NP"}};
 var from=store.get("from","santa");if(!FROM[from])from="santa";
@@ -1118,13 +1131,13 @@ async function startCall(){
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
   if(status==="idle"&&!conv&&!startCall.retry){if(noMic)silentMic(false);noMic=false;textOnly=false}if(!startCall.retry)voiceNote("");lobby(null);wakeOn(true);startCall.retry=false;
-  status="connecting";curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
+  status="connecting";if(from==="operator")snd("dial");curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase()+"."+dialNote(),opening:opening()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
-    onConnect:function(){status="connected";memStart();v4CallStart();startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
+    onConnect:function(){status="connected";memStart();v4CallStart();snd("answer");snd("room",sndRoom(),from==="operator");startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
       if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
       if(textOnly)voiceNote("Robot voice: the real cast voices could not start here. Typing works.");else if(noMic)voiceNote("Your mic is blocked in this browser, so type to talk. The real voices still play.");
       setMic(micMode==="open");sendCtx();comedyStart()},
@@ -1132,7 +1145,7 @@ async function startCall(){
       $("tLine").textContent="hung up";stopTimer("Call ended");showOver(true);
       if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call back to ring him again.")}},
     onError:function(msg){var w=explain(msg);if(w!=="mic")caption("none",w)},
-    onModeChange:function(m){if(m&&m.mode==="speaking")v4NewTurn();if(m&&m.mode==="listening"){clearTimers();setTimeout(function(){if(!resp.timers.length)restAll()},150)}},
+    onModeChange:function(m){snd("duck",!!(m&&m.mode==="speaking"));if(m&&m.mode==="speaking")v4NewTurn();if(m&&m.mode==="listening"){clearTimers();setTimeout(function(){if(!resp.timers.length)restAll()},150)}},
     onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
     onMessage:function(m){
       if(!m)return;
@@ -1202,18 +1215,19 @@ function ringStart(){var img="northpole/cards/"+from+".webp";$("ringWho").textCo
 /* an original double ring: two short bell bursts and a pause, plus a buzz on phones that vibrate */
 function ringBurst(){if(++LOB.ringN>10){ringStop();lobby("pick");return}
   try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}
+  if(window.NPSound){snd("ring",from);return}
   var c=audioCtx();if(!c)return;[0,.5].forEach(function(at){
     for(var k=0;k<8;k++){var t=c.currentTime+at+k*.05,o=c.createOscillator(),o2=c.createOscillator(),g=c.createGain();
       o.frequency.value=1318;o2.frequency.value=1568;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+.045);
       o.connect(g);o2.connect(g);g.connect(c.destination);o.start(t);o2.start(t);o.stop(t+.05);o2.stop(t+.05)}})}
-function ringStop(){clearInterval(LOB.ringT);LOB.ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
+function ringStop(){snd("ringStop");clearInterval(LOB.ringT);LOB.ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
 $("declineBtn").addEventListener("click",function(){ringStop();lobby("pick")});
 $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startCall()});
 /* keep the screen awake during a call */
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14g";
+var BUILD="2026-12-14h";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
@@ -1309,6 +1323,11 @@ $("roomSel").addEventListener("change",function(){store.set("room",this.value);i
 $("snowBtn").addEventListener("click",function(){var on=store.get("snow","1")!=="1";store.set("snow",on?"1":"0");syncV4();if(V4.np)V4.np.setup({snow:on})});
 $("ambSl").addEventListener("input",function(){store.set("amb",this.value);if(V4.np)V4.np.setup({ambience:this.value/100})});
 $("powSl").addEventListener("input",function(){store.set("pow",this.value);if(V4.np)V4.np.setup({intensity:this.value/100})});
+function syncSfx(){var off=store.get("sfxOff","0")==="1";$("sfxBtn").setAttribute("aria-pressed",String(!off));$("sfxBtn").textContent=off?"Sounds off":"Sounds on";$("sfxSl").value=store.get("sfx","60")}
+$("sfxBtn").addEventListener("click",function(){var off=store.get("sfxOff","0")!=="1";store.set("sfxOff",off?"1":"0");snd("mute",off);syncSfx()});
+$("sfxSl").addEventListener("input",function(){store.set("sfx",this.value);snd("volume",this.value/100)});
+$("sfxTest").addEventListener("click",function(){audioCtx();if(status==="idle")snd("preview",sndRoom());else $("sfxHint").textContent="The test plays when you are not on a call."});
+syncSfx();
 $("lenSel").addEventListener("change",function(){store.set("len",this.value);if(status==="connected")caption("none","The new call length starts on the next call.")});
 function syncSheet(){syncV4();syncMem();["mTap","mOpen"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.m===micMode))});$("agentBox").value=store.get("agent","")||DEFAULT_AGENT}
 $("gearBtn").addEventListener("click",function(){syncSheet();$("sheet").hidden=false});
