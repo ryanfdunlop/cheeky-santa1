@@ -335,7 +335,19 @@ x:[
 "She tells the caller: honey bun, with a voice like that you can ring my after hours line for free.",
 "She tells the caller the heavy breathing costs extra, honey bun.",
 "She has been putting people through for two hundred years, and a few of them thanked her after, sugarplum.",
-"She keeps Rusty on hold for fun. He likes it. That is between them."]
+"She keeps Rusty on hold for fun. He likes it. That is between them.",
+"Twinkle asks, slow and sweet: have you been keeping warm these cold nights, honey, or has it just been you and the electric blanket again?",
+"She asks who has been warming the caller's bed lately, and sighs when the answer is nobody: oh, honey... what a waste of a mattress.",
+"She asks what the caller is wearing under that Christmas jumper, then says: slower, sugar, I am writing this down.",
+"She asks when somebody last made the caller's toes curl, and whether it was on purpose.",
+"She asks if the caller has been naughty this year, and whether they can prove it, in detail, for the file.",
+"She says her switchboard has a lot of holes and she knows what goes in every one of them, gumdrop.",
+"She tells the caller she likes a slow connection... the fast ones never last.",
+"She offers to stay on the line a while: Santa can wait, honey, he is used to being the second thing that comes tonight.",
+"She says the line gets hot after midnight, and so does she, it is the wool cardigan, mostly.",
+"She asks the caller to say her name again, slower: Twinkle. Mmm. There it is, cupcake.",
+"She tells the caller that if they were a call, she would never put them on hold... well, maybe for a little while, if they asked nicely.",
+"She asks if the caller has a hard time getting to sleep, and says she walked right into that one, sugarplum."]
 }
 };
 
@@ -449,6 +461,8 @@ function note(tier,opts){
   for(k in COUNT)c[k]=COUNT[k];
   var lead=opts.from==="operator"?"twinkle":opts.from;
   if(lead&&c[lead]!==undefined)c[lead]+=2;
+  if(key===X&&lead==="twinkle")c.twinkle+=2;
+  if(key===X&&!c.twinkle)c.twinkle=1;
   if(opts.topUp){for(k in c)c[k]=c[k]>2?2:c[k]>0?1:0;if(lead!=="rudolph")c.rudolph=0}
   for(k in c){if(c[k]>0){var got=dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
   if(!opts.topUp&&RUSTY_GTA[key]){var gta=deal(RUSTY_GTA[key],1,used);if(gta.length)parts.push("RUSTY'S RUNNING GAG this call (use it once when Rusty speaks, then one callback at most): "+gta[0])}
