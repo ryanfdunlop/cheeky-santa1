@@ -386,6 +386,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       <rect width="400" height="500" filter="url(#grain)" opacity=".5" pointer-events="none"/>
     </svg>
     </div>
+    <button type="button" class="passbtn" id="passBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>Pass the phone</button>
+    <form class="passbox" id="passBox" hidden autocomplete="off">
+      <label for="passName">Who's got the phone now?</label>
+      <div class="row"><input id="passName" type="text" maxlength="24" placeholder="Their first name" enterkeyhint="go"><button type="submit" class="go">OK</button><button type="button" class="x" id="passX" aria-label="Cancel">&times;</button></div>
+      <div class="chips" id="passChips"></div>
+    </form>
     <div class="curtain" id="curtain" aria-hidden="true">
       <div class="drape left"></div><div class="drape right"></div>
       <div class="valance"><span>The North Pole</span></div>
@@ -659,6 +665,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .callid b{font-family:var(--serif);font-style:italic;font-size:19px!important}
 .callid span{color:#e9c46e!important}
 .callover{display:none!important}
+/* pass the phone: small gold pill in the corner of the picture during a call */
+.passbtn{position:absolute;right:10px;top:10px;z-index:3;display:flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 11px;border:0;border-radius:999px;cursor:pointer;
+  font:800 13px var(--font-body);color:#3a2405;background:var(--foil);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 1.5px var(--foil-edge),0 6px 14px rgba(0,0,0,.5)}
+.passbtn svg{width:18px;height:18px}.passbtn[hidden],.passbox[hidden]{display:none}.passbtn:active{transform:scale(.96)}
+.passbox{position:absolute;left:10px;right:10px;top:10px;z-index:4;padding:12px;border-radius:16px;background:linear-gradient(180deg,#1f5a45,#0f3024);
+  box-shadow:0 0 0 1.5px #c9a24a,0 12px 28px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:8px}
+.passbox label{font:italic 700 18px var(--serif);color:#f6dfa8}
+.passbox .row{display:flex;gap:8px}
+.passbox input{flex:1 1 auto;min-width:0;height:46px;border:0;border-radius:12px;padding:0 12px;font:700 18px var(--font-body);color:#2b1a08;background:#fbf3df}
+.passbox .go{flex:0 0 auto;height:46px;padding:0 16px;border:0;border-radius:12px;font:800 16px var(--font-body);color:#3a2405;background:var(--foil)}
+.passbox .x{flex:0 0 46px;height:46px;border:0;border-radius:12px;font:700 24px/1 var(--font-body);color:#f8edd2;background:rgba(255,255,255,.12)}
+.passbox .chips{display:flex;flex-wrap:wrap;gap:6px}.passbox .chips:empty{display:none}
+.passbox .chips button{height:34px;padding:0 12px;border-radius:999px;border:1.5px solid #c9a24a;background:rgba(0,0,0,.25);color:#f8edd2;font:700 14px var(--font-body)}
 .caption .who{font:800 11px/1.5 var(--font-body)!important;letter-spacing:.16em;transform:none!important;border-radius:999px!important;padding:1px 10px!important;vertical-align:2px}
 .caption{border-top:2px solid #c9a24a!important;background:linear-gradient(180deg,#fbf3df,#f1e4c4)!important}
 
@@ -809,6 +828,12 @@ function glowShow(){
   }
   GLOW.raf=requestAnimationFrame(step);
 }
+/* Rudolph flies around the room (renderer NorthPole.fly), only when the agent decides he was asked nicely enough */
+function rudFly(){if(!V4.on||!v4Ready()||GLOW.on)return false;var np=V4.np;if(np.flying&&np.flying())return true;if(typeof np.fly!=="function")return false;
+  clearTimeout(V4.rudT);V4.rudT=null;V4.mute=true;np.character("rudolph");var len=np.fly(9000);if(!len){V4.mute=false;return false}
+  try{noseSound()}catch(e){}
+  ctx("(Rudolph is flying loops around the room right now for about 9 seconds. The others react briefly: ducking, cheering, mind the tree.)");
+  V4.rudT=setTimeout(function(){V4.rudT=null;V4.mute=false;if(status==="connected")np.character(V4.back||"santa")},len+400);return true}
 function glowStop(){if(!GLOW.on)return;GLOW.on=false;cancelAnimationFrame(GLOW.raf);try{GLOW.src&&GLOW.src.stop()}catch(e){}GLOW.src=null;
   if(V4.on&&v4Ready()){V4.np.glow(0);V4.mute=false;if(status==="connected")V4.np.character(V4.back||"santa")}}
 /* the caller asks for it, or the agent tags it with <Rudolph>glow</Rudolph> */
@@ -830,9 +855,9 @@ function setDot(id,cls){$(id).className="dot "+cls}
    Untagged text is Santa. Audio tags like [chuckles] are performed, not shown. */
 var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa",rudolph:"rudolph",operator:"operator",jingle:"operator"};
 /* <Rudolph>nod</Rudolph> style tags are actions; any other words inside <Rudolph> are his (rare) spoken lines */
-var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no|glows?)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
+var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no|glows?|fly|flies)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
 function fireRud(raw){var m;RUD_ACT.lastIndex=0;
-  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();if(/glow/.test(a)){glowShow();continue}rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
+  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();if(/glow/.test(a)){glowShow();continue}if(/fl/.test(a)){rudFly();continue}rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
 function segments(raw){
   raw=(raw||"").replace(RUD_ACT," ");
   var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
@@ -875,7 +900,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.2";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.3";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -1042,7 +1067,7 @@ function onAlign(a){
   resp.timers.push(setTimeout(function(){setMouth(curWho(),0)},end+60));
 }
 
-function micUI(){
+function micUI(){try{passUI()}catch(e){}
   var b=$("micBtn"),label,state;
   if(status==="connecting"){state="off";label="Ringing"}
   else if(status!=="connected"){state="off";label="Talk"}
@@ -1128,7 +1153,7 @@ async function startCall(){
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
-    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
+    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}if(/fly/.test(a))return rudFly()?"Rudolph is flying around the room right now":"Rudolph can't take off right now, he stays put";a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
     onConnect:function(){status="connected";memStart();v4CallStart();snd("answer");snd("room",sndRoom(),from==="operator");startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
       if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
@@ -1216,11 +1241,23 @@ function ringBurst(){if(++LOB.ringN>10){ringStop();lobby("pick");return}
 function ringStop(){snd("ringStop");clearInterval(LOB.ringT);LOB.ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
 $("declineBtn").addEventListener("click",function(){ringStop();lobby("pick")});
 $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startCall()});
+/* pass the phone: the next person gives their name and the cast greets them */
+function passUI(){$("passBtn").hidden=status!=="connected"||!$("passBox").hidden;if(status!=="connected")$("passBox").hidden=true}
+$("passBtn").addEventListener("click",function(){var c=$("passChips"),cur=pkey(cleanName());c.textContent="";
+  var p=people();Object.keys(p).filter(function(k){return k!==cur}).slice(0,6).forEach(function(k){var b=document.createElement("button");b.type="button";b.textContent=p[k].name;b.addEventListener("click",function(){passTo(p[k].name)});c.appendChild(b)});
+  $("passName").value="";$("passBox").hidden=false;passUI();setTimeout(function(){$("passName").focus()},50)});
+$("passX").addEventListener("click",function(){$("passBox").hidden=true;passUI()});
+$("passBox").addEventListener("submit",function(e){e.preventDefault();passTo($("passName").value)});
+function passTo(n){n=String(n||"").trim().replace(/[<>\[\]{}]/g,"").slice(0,24);$("passBox").hidden=true;passUI();if(!n||status!=="connected")return;
+  var old=cleanName();if(pkey(n)===pkey(old))return;
+  memSave();nameBox.value=n;store.set("name",n);showName();clearTimeout(nameT);memStart();sendCtx();
+  ctx("(The phone was just passed"+(old?" from "+old:"")+" to "+n+". Whoever is speaking says a quick goodbye"+(old?" to "+old:"")+" and greets "+n+" warmly by name, then carries on with "+n+". Start a fresh routine for "+n+".)");
+  $("youLine").textContent=n+" has the phone now.";try{$("passName").blur()}catch(e){}}
 /* keep the screen awake during a call */
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14h";
+var BUILD="2026-12-14i";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
