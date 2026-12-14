@@ -895,7 +895,10 @@ function caption(who,text){var w=$("capWho");w.dataset.who=who;
   w.textContent=({rudolph:"RUDOLPH",none:"NORTH POLE",operator:"SWITCHBOARD"})[who]||(CH[who]?CH[who].label:"NORTH POLE");CAP.text=text;CAP.shown=text.length;clearTimeout(CAP.t);clearInterval(CAP.ty);$("capText").textContent=text;capScroll()}
 function capScroll(){var cb=$("capBody");cb.scrollTop=cb.scrollHeight;cb.classList.toggle("more",cb.scrollTop>2)}
 /* no word timings (some phones never send them): type the line out at talking speed, a word at a time, so it still follows the voice */
-function capType(){clearInterval(CAP.ty);CAP.ty=setInterval(function(){var t=CAP.text,i=CAP.shown;if(i>=t.length){clearInterval(CAP.ty);return}
+function capType(){clearInterval(CAP.ty);CAP.ty=setInterval(function(){var t=CAP.text,i=CAP.shown;if(i>=t.length){clearInterval(CAP.ty);
+    /* no word timings at all for this reply (some phones): when one character's line has been typed out, hand the picture and the caption to the next speaker, so the face still matches the voice */
+    if(!resp.aligned&&!textOnly&&status==="connected"&&resp.seg>=0&&resp.seg<resp.segs.length-1&&resp.segs[resp.seg].text===t){var nx=resp.seg+1;clearTimeout(CAP.t);CAP.t=setTimeout(function(){if(resp.aligned||resp.seg!==nx-1||!resp.segs[nx])return;showSeg(nx);clearTimeout(CAP.t);capType()},350)}
+    return}
   i++;while(i<t.length&&!/\s/.test(t.charAt(i)))i++;CAP.shown=i;$("capText").textContent=t.slice(0,i);capScroll()},300)}
 /* live captions: on a voice call the words appear as they are spoken (alignment timings) and the box scrolls like a chat */
 var CAP={text:"",shown:0,t:null,ty:null,who:""};
@@ -907,7 +910,7 @@ function capStart(who,text){
 function capReveal(k){
   var t=CAP.text,c=0,i=0;for(;i<t.length&&c<k;i++){if(/[a-z0-9]/i.test(t.charAt(i)))c++}
   while(i<t.length&&!/\s/.test(t.charAt(i)))i++;
-  clearInterval(CAP.ty);if(k<1e9){clearTimeout(CAP.t);CAP.t=setTimeout(capType,2500)}else clearTimeout(CAP.t);
+  clearInterval(CAP.ty);if(k<1e9){clearTimeout(CAP.t);CAP.t=setTimeout(capType,resp.aligned?2500:700)}else clearTimeout(CAP.t);
   if(i<=CAP.shown)return;CAP.shown=i;$("capText").textContent=t.slice(0,i);capScroll()}
 function capSaid(){var si=whoAt(resp.segs,Math.max(0,resp.said-1));if(si<0||si!==resp.seg)return;var c=0;for(var j=0;j<si;j++)c+=resp.segs[j].n;capReveal(resp.said-c)}
 function setDot(id,cls){$(id).className="dot "+cls}
@@ -1131,13 +1134,14 @@ function tlPump(){var n=performance.now(),q=resp.tl,last=null,i=0;while(i<q.leng
   var si=whoAt(resp.segs,Math.max(0,resp.said-1));if(si>=0)showSeg(si);capSaid();return q.length>0}
 function tlRun(){if(!TL.raf)TL.raf=requestAnimationFrame(function f(){TL.raf=tlPump()?requestAnimationFrame(f):0});
   if(!TL.iv)TL.iv=setInterval(function(){if(!tlPump()&&!resp.tl.length){clearInterval(TL.iv);TL.iv=null}},200)} /* the slow timer keeps captions moving if the screen is not being painted */
-function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.pos=0;resp.seg=-1}
+function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.pos=0;resp.seg=-1;resp.aligned=false}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
 function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){if(textOnly)caption(s.who,s.text);else{capStart(s.who,s.text);capSaid()}V4.speaker(s.who);snd("speaker",s.who);if(V4.np&&V4.np.script)V4.np.script(s.who,s.text)}}
 function curWho(){var i=whoAt(resp.segs,Math.max(0,resp.said-1));return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
-  if(!a||!a.chars)return;
+  if(!a||!a.chars||!a.chars.length)return;
+  resp.aligned=true;
   var chars=a.chars,st=a.char_start_times_ms||a.charStartTimesMs||[],du=a.char_durations_ms||a.charDurationsMs||[];
   /* find where this piece of audio sits in the reply text, so the face and captions re-sync on every piece */
   var norm=function(t){return String(t).toLowerCase().replace(/[^a-z0-9]/g,"")};
@@ -1362,7 +1366,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){if(SAFE)return;try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-15-rig-4";
+var BUILD="2026-12-15-rig-6";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
