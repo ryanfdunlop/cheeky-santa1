@@ -74,7 +74,7 @@
   var mode = "listening", gotStart = false, spkSeen = false, spkCount = 0, learned = false, pendingSpk = null, started = false, tickT = null, t0 = 0, trace = [];
   function tr(code, x) { if (trace.length < 420) trace.push(Math.round(performance.now() - t0) + code + (x == null ? "" : x)) }
   function short(t, n) { return String(t || "").replace(/\s+/g, " ").slice(0, n) }
-  function traceText() { var out = "APPDIAG v6 " + trace.join("|"); return out.length > 7000 ? out.slice(0, 7000) : out }
+  function traceText() { var out = "APPDIAG v6 " + trace.join("|"), sy = sync(), sum = ""; try { if (sy && sy.summary) sum = " || " + sy.summary() } catch (e) {} return (out.length > 6800 ? out.slice(0, 6800) : out) + sum }
   window.__santaTrace = traceText;
   function clean(t) { return String(t).replace(/\[[^\]]*\]/g, " ").replace(/<[^>]*>/g, " ").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim() }
   function parse(raw) {

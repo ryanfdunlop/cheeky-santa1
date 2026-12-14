@@ -78,6 +78,8 @@ function dropAdult(){
   cheersAdult={};if(art.nog)art.nog=art.nog.slice(0,6);
   Object.keys(imgs).forEach(function(k){if(k.indexOf("adult/")===0||k==="rusty-nog"){delete imgs[k];delete waiting[k]}});
   if(prop&&prop.adult)prop=null;if(toast){var c=toast.cb;toast=null;if(c)try{c(false)}catch(e){}}
+  /* the studio rig forgets a drink in progress and what it left on the face */
+  if(RIG.rig)try{RIG.rig.reset()}catch(e){}
 }
 function snackSheets(){return S.who==="santa"?["cookies"]:S.who==="rusty"?(S.tier>=2?["rusty-snacks","rusty-nog"]:["rusty-snacks"]):[]}
 function ready(who){return NEEDS[who].every(function(n){return n==="jolly"||n==="cast"?!!art[n]:!!art[n]})&&!!art.places}
@@ -93,13 +95,18 @@ function preloadRest(){
 var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false};
 /* Speech engine (speech.js): plans every mouth shape from the words and the sound. One instance, sampled once a frame,
    shared by the classic picture and the rig. NorthPoleSync is the door the Android app feeds the timed voice level through. */
+var lastSum="",lastSumAt=-1e9,base0=[0,0,0];
 var ENG=window.NorthPoleSpeech?window.NorthPoleSpeech.create():null,LIPS=null,voiceFn=null,fedAt=-1e9,planned=false;
 /* calibration saved on this device by the developer panel (calib.js) */
 try{var savedLips=JSON.parse(localStorage.getItem("santa.lips")||"null");if(ENG&&savedLips)ENG.preset(savedLips)}catch(e){}
 var dryUntil=-1e9;
 window.NorthPoleSync={engine:ENG,version:1,
   levels:function(t0,step,arr){if(ENG&&arr&&arr.length){ENG.levels(+t0,+step,arr);fedAt=now()}},
-  route:function(name,ms){return ENG?ENG.route(name,ms):null}};
+  route:function(name,ms){return ENG?ENG.route(name,ms):null},
+  /* one line of real measurements from this call, added to the app's hang-up note so they can be read afterwards */
+  summary:function(){if(lastSum&&now()-lastSumAt<4000)return lastSum;try{var st=NP.stats(),d=ENG?ENG.diag():{},r=ENG?ENG.route():{};
+    return "V8 "+["s"+Math.round(st.seconds),"f"+(st.frames-base0[0]),"fps"+(st.seconds>1?Math.round((st.frames-base0[0])/st.seconds):0),"set"+st.fps,"paint"+st.paintMs,"miss"+(st.missed-base0[1]),"gaps"+(st.longGaps-base0[2]),
+      "rig"+(RIG.want&&RIG.rig?1:0),"al"+(d.chunks||0),"est"+(d.estChunks||0),"late"+(d.late||0),"lead"+(d.lead||0),"lag"+(d.lag==null?"x":d.lag),"rt"+(r.name||"")+"/"+(r.latency||0)+"/"+(r.offset||0)].join(" ")}catch(e){return "V8 err"}}};
 try{var rq=/[?&]rig=([01])/.exec(location.search);if(rq)localStorage.setItem("santa.rig",rq[1]);RIG.want=localStorage.getItem("santa.rig")==="1"}catch(e){RIG.want=/[?&]rig=1/.test(location.search)}
 function rigOn(){return RIG.want&&!!RIG.rig&&!snack&&!toast&&flyAt<-1e8&& /* toasts and the flight use the classic frames */ RIG.rig.has(S.who)&&!RIG.rig.lost()}
 function rigLoad(){
@@ -828,7 +835,7 @@ var NP={
   },
   character:function(who){return setWho(who)},
   options:function(){return {character:S.who,tier:S.tier,personality:S.personality,allowed:allowed.slice(),actions:menu(),toasts:toastMenu(),sips:sips,location:ROOMS[S.location],locationIndex:S.location,baseline:baselines(),sky:SKY.indexOf(S.location)>=0}},
-  start:function(){startAt=now();rareAt=startAt+20000+Math.random()*30000;NP.resume()},
+  start:function(){startAt=now();base0=[frames,missed,drops];rareAt=startAt+20000+Math.random()*30000;NP.resume()},
   pause:function(){running=false;cancelAnimationFrame(raf)},
   resume:function(){if(running||!sc)return;running=true;lastDraw=0;raf=requestAnimationFrame(frame)},
   cue:function(id,r,ms){
@@ -912,6 +919,7 @@ var NP={
     if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   },
   end:function(){NOSE.want=0;NOSE.flashAt=-1e9;
+    if(startAt){lastSumAt=-1e9;lastSum=window.NorthPoleSync.summary();lastSumAt=now()}
     NP.interrupt();sips=0;storyUsed=[];startAt=0;flyAt=-1e9;NP.onland=null;turnK=0;if(RIG.rig)RIG.rig.reset();if(ENG)ENG.reset();voiceFn=null;
     NP.pause();
     if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}

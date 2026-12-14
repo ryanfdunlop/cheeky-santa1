@@ -1023,7 +1023,7 @@ function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
   V4.loading=new Promise(function(res){
     /* the speech engine first (the renderer picks it up as it starts); if it fails to load the old level-driven mouths still work */
-    var go=function(){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=8.02";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)};
+    var go=function(){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=8.03";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)};
     if(window.NorthPoleSpeech){go();return}
     var sp=document.createElement("script");sp.src="northpole/speech.js?v=8.1";sp.onload=go;sp.onerror=go;document.head.appendChild(sp)})
   .then(function(np){
@@ -1624,7 +1624,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-16-v8-5";
+var BUILD="2026-12-16-v8-6";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
