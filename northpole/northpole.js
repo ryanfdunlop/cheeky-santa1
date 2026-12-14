@@ -456,7 +456,7 @@ function show(t,sway,beat){
 function validTurn(id){return Number.isInteger(id)&&id>closed&&id>=turn}
 function setWho(who,snap){
   if(CAST.indexOf(who)<0||who===S.who)return false;
-  if(snap!==false&&screen&&art[S.who]&&snapshot(300)){zoomAt=fadeAt;holding=fadeAt}
+  if(snap!==false&&screen&&art[S.who]&&snapshot(480)){zoomAt=fadeAt;holding=fadeAt}
   if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";loadFor(who);snackSheets().forEach(need);refresh(false);return true;
 }

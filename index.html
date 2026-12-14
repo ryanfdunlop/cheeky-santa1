@@ -665,6 +665,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
 <script src="northpole/sound.js?v=1"></script>
+<script src="northpole/comedy.js?v=5"></script>
 <script>
 (function(){
 "use strict";
@@ -854,11 +855,11 @@ var V4={on:false,np:null,turn:0,heard:false,poll:null,quiet:0,rudT:null,back:"sa
 var ROOMS=["Fireside","Toy workshop","Mrs. Claus's bakery","Reindeer stable","Sleigh rooftop","Northern lights","North Pole mailroom","Christmas tree","Ice palace"];
 var ROOM_TALK=["by the crackling fireplace in the family room, with candles, stockings and a wreath","in the toy workshop, with toy trains, model planes and a rocking horse","in Mrs. Claus's bakery, with gingerbread cooling on racks and copper pans","in the reindeer stable, with a lantern, hay and harness bells","on a snowy rooftop next to the sleigh, looking over the village at night","outside under the northern lights beside a frozen lake","in the North Pole mailroom, with sacks of letters and a green desk lamp","beside the big Christmas tree, with presents and a rocking horse","outside the ice palace at sunset"];
 var AUD=[
- {t:-1,name:"little kids under 9",brief:"AUDIENCE: little kids under 9. This overrides the cheekiness level. Be magical, gentle, silly and encouraging. No roasts, no naughty list threats or shaming, no sarcasm, no wrong gift routine. Simple playful questions like how old are you or what do you like to do for fun, and it is fine if they do not answer. If cookies come up, Santa asks if Mrs. Claus will notice one missing, then: oh dear, is there evidence in my moustache? If they spot a shooting star, ask what they wished for and let them keep it secret. Rusty is a silly workshop mechanic who accidentally wrapped his own lunch and now it is on the sleigh; he laughs at himself and asks the child to help solve it. Rudolph is sweet and shy. Nothing about alcohol or grown-up jokes."},
- {t:0,name:"the whole family",brief:"AUDIENCE: the whole family, young kids and adults together. This overrides the cheekiness level. Wholesome humour that works for everyone, gentle teasing only, no naughty list shaming, gentle version of the wrong gift routine at most. Grown-ups may get a nostalgic toy memory (Nintendo, Cabbage Patch Kids, the Sears Wish Book, Game Boy, Tamagotchi, Furby, a pogo stick mishap with a boot print on the ceiling). Rusty stays silly, never mean. Nothing about alcohol or grown-up jokes."},
+ {t:-1,name:"little kids under 9",brief:"AUDIENCE: little kids under 9. The cheekiness dial still applies inside these limits: follow the CHEEKINESS DIAL note. Be magical, gentle, silly and encouraging. No roasts, no naughty list threats or shaming, no sarcasm, no wrong gift routine. Simple playful questions like how old are you or what do you like to do for fun, and it is fine if they do not answer. If cookies come up, Santa asks if Mrs. Claus will notice one missing, then: oh dear, is there evidence in my moustache? If they spot a shooting star, ask what they wished for and let them keep it secret. Rusty is a silly workshop mechanic who accidentally wrapped his own lunch and now it is on the sleigh; he laughs at himself and asks the child to help solve it. Rudolph is sweet and shy. Nothing about alcohol or grown-up jokes."},
+ {t:0,name:"the whole family",brief:"AUDIENCE: the whole family, young kids and adults together. The cheekiness dial still applies inside these limits: follow the CHEEKINESS DIAL note. Wholesome humour that works for everyone, gentle teasing only, no naughty list shaming, gentle version of the wrong gift routine at most. Grown-ups may get a nostalgic toy memory (Nintendo, Cabbage Patch Kids, the Sears Wish Book, Game Boy, Tamagotchi, Furby, a pogo stick mishap with a boot print on the ceiling). Rusty stays silly, never mean. Nothing about alcohol or grown-up jokes."},
  {t:1,name:"bigger kids, 9 to 17",brief:"AUDIENCE: bigger kids and teens aged 9 to 17. Cheeky comebacks, playful sarcasm, funny stories, joke naughty list threats and the full wrong gift routine are all fine, at the current cheekiness level. Tease kindly, never mock the caller for real. No alcohol, no swearing, no innuendo."},
- {t:2,name:"adults 18+",brief:"AUDIENCE: ADULTS ONLY, 18+, confirmed on the phone before the call. After hours at the North Pole: the big night is almost over and the cast is unwinding. This overrides the kids' limits and the cheekiness level. Mild swearing is fine (ass, hell, damn, crap, bloody), sarcasm, mischief and cheeky innuendo, roast the caller harder. Grown-up nostalgia works well (80s Nintendo and blowing into the cartridge, Cabbage Patch Kids, the Sears Wish Book, 90s Game Boy, Tamagotchi, Furby). DRINKS, everyone has a favourite: Santa does tequila shots and cinnamon schnapps (he calls it Sleigh Fuel), Mrs. Claus sips a Polar Bear, her peppermint white chocolate cocktail, and pretends it is mostly milk, Rusty drinks whatever drowns his frozen ass away: a Rusty Nail, of course, whisky, rum, or rum eggnog. Gags: Mrs. Claus said half and half, apparently she meant the cream; Santa insists schnapps counts as a vitamin; Rusty is still hungover from last year and is counting the minutes until this damn night is over so he can fly to Acapulco and meet some hot elves for New Year. Rusty can take a sip on screen with the snack tool, item Spiked eggnog: after one sip he gets cheekier, after two he loses his train of thought, after three he is very rosy and calls a sleigh taxi; stop him at three. Never pressure or dare the caller to drink and no drinking games. Rudolph is the designated driver, embarrassed by all of them. Keep it witty, not graphic, and stop if anyone asks."},
- {t:3,name:"adults only, extra spicy",brief:"AUDIENCE: ADULTS ONLY X, 18+, confirmed on the phone before the call, everyone opted into spicy humour. This overrides the kids' limits and the cheekiness level. Crass, rude and hilarious: real swearing is allowed, outrageous stories, dirty innuendo and savage roasts of the caller, who asked for it. Santa is mischievous and loose after tequila shots and cinnamon schnapps (Sleigh Fuel), Mrs. Claus has a filthy dry wit behind her Polar Bear peppermint cocktail, Rusty is outrageous: hungover, drinking a Rusty Nail or rum eggnog to drown his frozen ass, counting the minutes until this night is over so he can fly to Acapulco and party with some hot elves for New Year, and he tells it all. Rudolph is the mortified designated driver: Nope! I'm staying out of that one. Rusty can sip on screen with the snack tool, item Spiked eggnog: one sip cheekier, two loses his train of thought, three very rosy and calls a sleigh taxi; stop at three. Never pressure or dare the caller to drink and no drinking games. Innuendo yes, explicit sex no. No slurs and no punching down at real groups. Stop a bit if anyone asks."}];
+ {t:2,name:"adults 18+",brief:"AUDIENCE: ADULTS ONLY, 18+, confirmed on the phone before the call. After hours at the North Pole: the big night is almost over and the cast is unwinding. This overrides the kids' limits. The cheekiness dial still applies: follow the CHEEKINESS DIAL note. Swearing is welcome and should sound natural, roughly one swear word in most replies: ass, hell, damn, crap, bloody, bastard, shit, bullshit, pissed off. Santa and Rusty swear the most, Mrs. Claus rarely and it lands harder, Rudolph and Twinkle never. No f-word at this level. Sarcasm, mischief and cheeky innuendo, roast the caller harder. Grown-up nostalgia works well (80s Nintendo and blowing into the cartridge, Cabbage Patch Kids, the Sears Wish Book, 90s Game Boy, Tamagotchi, Furby). DRINKS, everyone has a favourite: Santa does tequila shots and cinnamon schnapps (he calls it Sleigh Fuel), Mrs. Claus sips a Polar Bear, her peppermint white chocolate cocktail, and pretends it is mostly milk, Rusty drinks whatever drowns his frozen ass away: a Rusty Nail, of course, whisky, rum, or rum eggnog. Gags: Mrs. Claus said half and half, apparently she meant the cream; Santa insists schnapps counts as a vitamin; Rusty is still hungover from last year and is counting the minutes until this damn night is over so he can fly to Acapulco and meet some hot elves for New Year. Rusty can take a sip on screen with the snack tool, item Spiked eggnog: after one sip he gets cheekier, after two he loses his train of thought, after three he is very rosy and calls a sleigh taxi; stop him at three. Never pressure or dare the caller to drink and no drinking games. Rudolph is the designated driver, embarrassed by all of them. Keep it witty, not graphic, and stop if anyone asks."},
+ {t:3,name:"adults only, extra spicy",brief:"AUDIENCE: ADULTS ONLY X, 18+, confirmed on the phone before the call, everyone here opted into filthy adult humour. This overrides the kids' limits. The cheekiness dial still applies: follow the CHEEKINESS DIAL note. This is a comedy club roast after midnight: raunchy, crude and fearless. Swear freely in nearly every reply (fuck, shit, bastard, arse, bollocks, dick, wanker). Sex jokes, dirty innuendo and double meanings between adults are the house style: Santa's sack, only coming once a year, Mrs. Claus's bedroom reviews of him, Rusty's dry spell, what Twinkle hears on the after hours line. Roast the caller hard, they asked for it: their love life, their exes, their drunk texts, their browser history. Do not be coy, do not apologise, do not soften a punchline, and never announce that you are keeping it clean or tasteful. Commit to the joke. Santa is loose after tequila shots and cinnamon schnapps (Sleigh Fuel) and has no filter, Mrs. Claus has a filthy dry wit behind her Polar Bear peppermint cocktail and gets the dirtiest lines, Rusty is outrageous: hungover, drinking a Rusty Nail or rum eggnog to drown his frozen ass, counting the minutes until he can fly to Acapulco and get laid for New Year, and he tells it all. Twinkle is sweet and shameless. Rudolph is the mortified designated driver and is never part of any sex joke: Nope! I'm staying out of that one. Rusty can sip on screen with the snack tool, item Spiked eggnog: one sip cheekier, two loses his train of thought, three very rosy and calls a sleigh taxi; stop at three. Never pressure or dare the caller to drink and no drinking games. Limits: it is all jokes, innuendo and roast, never a graphic description of a sex act. Nothing sexual about anyone under 18, ever, and if a child seems to be on the line go clean straight away. No slurs and no punching down at real groups. Stop a bit if anyone asks."}];
 /* what everyone is doing in each room, so the cast knows who is where */
 var SCENE=[
  "Santa is in his armchair by the fire with a plate of cookies and a glass of milk. Mrs. Claus is in the next chair knitting. Rusty is fixing a broken stocking hook on the mantel. Rudolph is peeking in through the frosty window.",
@@ -875,7 +876,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.2";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.21";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -899,14 +900,19 @@ setInterval(function(){var c=$("v4Canvas"),b=$("v4Back");if(!c||!b||!V4.on||c.st
 function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas"),bk=$("v4Back");if(c)c.style.display=V4.on?"":"none";if(bk)bk.style.display=V4.on?"":"none";fitV4();
   if(V4.np){if(V4.on&&$("curtain").classList.contains("open"))V4.np.resume();else V4.np.pause()}}
 function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
-V4.speaker=function(who){
+/* Calm cuts: the picture stays on one face for a couple of seconds at least, and a quick line from someone
+   off screen (before the one on screen carries on) is heard from the side instead of cutting there and back. */
+var HOLD_MS=2400,ASIDE_N=60;
+V4.speaker=function(who,n,next){
   if(!v4Ready()||!who||who==="none")return;
-  if(who!=="rudolph")V4.back=who;
-  if(V4.rudT&&who===V4.back)return; /* Rudolph is mid nod: let it finish, then go back to the speaker */
-  if(who===V4.np.options().character)return;
-  if(V4.rudT&&who!=="rudolph"){clearTimeout(V4.rudT);V4.rudT=null}
-  V4.mute=false;
-  V4.np.character(who);
+  var np=V4.np,cur=np.options().character;
+  if(V4.rudT&&who!=="rudolph"){V4.back=who;return} /* Rudolph is mid nod: let it finish, then go back to the speaker */
+  clearTimeout(V4.swT);V4.swT=null;
+  if(who===cur){V4.mute=false;if(who!=="rudolph")V4.back=who;return}
+  if(V4.swAt&&n&&n<ASIDE_N&&next===cur){V4.mute=true;return}
+  function go(){V4.swT=null;if(!v4Ready()||status!=="connected")return;V4.mute=false;if(who!=="rudolph")V4.back=who;V4.swAt=Date.now();np.character(who)}
+  var wait=V4.swAt?HOLD_MS-(Date.now()-V4.swAt):0;
+  if(wait>0){V4.mute=true;V4.swT=setTimeout(go,wait)}else go();
 };
 V4.rudolph=function(a){
   if(!v4Ready())return;
@@ -950,16 +956,16 @@ function v4RunSnack(){
     if(!ok)V4.np.character(V4.back||"santa");
   },280);
 }
-function v4Interrupt(){V4.pending=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
+function v4Interrupt(){V4.pending=null;clearTimeout(V4.swT);V4.swT=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
 function v4CallStart(){
   if(!v4Ready())return;
-  V4.gags=[];V4.turn++;V4.heard=false;
+  V4.gags=[];V4.turn++;V4.heard=false;V4.mute=false;clearTimeout(V4.swT);V4.swT=null;V4.swAt=Date.now();
   var o=v4Settings();o.fps=30;o.character=from;V4.np.setup(o);V4.back=from==="operator"?"santa":from;
   v4Poll();
 }
 function v4CallEnd(){
   try{memSave()}catch(e){}
-  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
+  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.swT);V4.swT=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
   /* clear adult session state: back to the stored (never adult) audience */
   V4.tier=v4Tier();syncAud();
   if(!V4.np)return;
@@ -976,7 +982,7 @@ function v4Tools(){
       who=who.indexOf("mrs")===0?"mrs":who==="rusty"||who==="santa"||who==="rudolph"?who:"";
       var e=String(p.expression||"").trim();e=e.charAt(0).toUpperCase()+e.slice(1).toLowerCase();
       var ms=Number(p.durationMs);if(!isFinite(ms))ms=1400;
-      if(who&&who!==V4.np.options().character)V4.speaker(who);
+      if(who&&who!==V4.np.options().character)return "ok"; /* a reaction never cuts the picture away from whoever is talking */
       var ok=V4.np.cue(V4.turn,e,ms);
       return ok?"ok":"Not allowed. Allowed now: "+V4.np.options().allowed.join(", ");
     },
@@ -1023,7 +1029,7 @@ var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
 function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
-function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who);snd("speaker",s.who)}}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who,s.n,(resp.segs[i+1]||{}).who);snd("speaker",s.who)}}
 function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
@@ -1091,8 +1097,14 @@ function opening(){
   }
 }
 function fromLine(){return from==="operator"?" WHO STARTS: the caller rang the North Pole switchboard, so Twinkle the operator answered and will put them through.":" WHO STARTS: "+FROM[from].name+" placed this call and leads it at first."}
-function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()+fromLine()+memContext()}
-function effLevel(){return V4.tier<=0?"mild":level}
+function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+dialNote()+v4Context()+fromLine()+memContext()}
+function effLevel(){return level}
+function dialNote(){try{return window.NorthPoleComedy?NorthPoleComedy.dial(V4.tier,level):""}catch(e){return ""}}
+/* writers' room: a few fresh bits per call from northpole/comedy.js, topped up every 3 minutes, matched to the audience */
+var comedyTimer=null;
+function comedyNote(topUp){try{if(window.NorthPoleComedy)ctx(NorthPoleComedy.note(V4.tier,{from:from,topUp:!!topUp}))}catch(e){}}
+function comedyStart(){comedyStop();comedyNote(false);comedyTimer=setInterval(function(){comedyNote(true)},180000)}
+function comedyStop(){if(comedyTimer){clearInterval(comedyTimer);comedyTimer=null}}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
 function ctx(t){try{if(conv&&status==="connected")conv.sendContextualUpdate(t)}catch(e){}}
 
@@ -1127,14 +1139,14 @@ async function startCall(){
   status="connecting";if(from==="operator")snd("dial");curtain(true);$("callover").style.display="none";$("callover").classList.add("oncall");micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
-    dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
+    dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase()+"."+dialNote(),opening:opening()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();if(/glow/.test(a)){glowShow();return "Rudolph's nose is glowing brighter and brighter for 15 seconds"}a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
     onConnect:function(){status="connected";memStart();v4CallStart();snd("answer");snd("room",sndRoom(),from==="operator");startTimer();if(textOnly||noMic)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only, robot voice)":noMic?" (typing, real voices)":"");
       if(!textOnly&&!noMic){setDot("dMic","ok");$("tMic").textContent="allowed"}
       if(textOnly)voiceNote("Robot voice: the real cast voices could not start here. Typing works.");else if(noMic)voiceNote("Your mic is blocked in this browser, so type to talk. The real voices still play.");
-      setMic(micMode==="open");sendCtx()},
-    onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
+      setMic(micMode==="open");sendCtx();comedyStart()},
+    onDisconnect:function(d){var was=status;status="idle";comedyStop();conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
       $("tLine").textContent="hung up";stopTimer("Call ended");showOver(true);
       if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call back to ring him again.")}},
     onError:function(msg){var w=explain(msg);if(w!=="mic")caption("none",w)},
@@ -1177,7 +1189,7 @@ async function hangUp(){glowStop();var c=conv;conv=null;status="idle";micLive=fa
 /* ---------- controls ---------- */
 var LEVELS=["mild","saucy","savage"],level=store.get("level","saucy");if(LEVELS.indexOf(level)<0)level="saucy";
 function setLevel(l){level=l;store.set("level",l);["lvMild","lvSaucy","lvSavage"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.l===l))})}
-["lvMild","lvSaucy","lvSavage"].forEach(function(id){$(id).addEventListener("click",function(){setLevel(this.dataset.l);sendCtx()})});
+["lvMild","lvSaucy","lvSavage"].forEach(function(id){$(id).addEventListener("click",function(){setLevel(this.dataset.l);sendCtx();ctx("(The cheekiness dial just changed to "+level.toUpperCase()+". Switch to it from your very next reply and make the change obvious, without announcing a setting.)")})});
 setLevel(level);
 var nameBox=$("nameBox"),nameT=null;nameBox.value=store.get("name","");
 function showName(){var n=nameBox.value.trim();if($("nameAns").value!==nameBox.value)$("nameAns").value=nameBox.value;if($("listName"))$("listName").textContent="1. "+(n?n.slice(0,14):"You")}
@@ -1220,7 +1232,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14h";
+var BUILD="2026-12-14j";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
@@ -1296,7 +1308,7 @@ $("audSel").addEventListener("change",function(){
   V4.tier=t;store.set("aud",String(t));syncAud();if(V4.np)V4.np.setup({tier:V4.tier});audChanged();
 });
 /* switching mid-call: the cast hears about it at once */
-function audChanged(){if(status==="connected"){sendCtx();ctx("(The audience setting just changed. From now on follow the new AUDIENCE rule above, smoothly, without announcing a setting.)")}}
+function audChanged(){if(status==="connected"){sendCtx();ctx("(The audience setting just changed. From now on follow the new AUDIENCE rule above, smoothly, without announcing a setting. Drop any earlier material that does not fit the new audience.)");comedyNote(false)}}
 $("adultNo").addEventListener("click",function(){$("adultOk").hidden=true;syncAud()});
 $("adultCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("adultYes").click()}});
 $("adultYes").addEventListener("click",function(){var t=V4.want,b=this;if(t<2)return;
