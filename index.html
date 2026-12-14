@@ -357,21 +357,29 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </div>
       <p class="hint">You can change this in the middle of a call. Santa notices.</p>
     </div>
+    <div class="audbox">
+      <h3><label for="audSel">Who's on the call?</label></h3>
+      <select id="audSel" class="field sel wide">
+        <option value="-1">Little kids, under 9</option>
+        <option value="0">Family</option>
+        <option value="1">Bigger kids, 9 to 17</option>
+        <option value="2">18+ After hours</option>
+        <option value="3">Adults Only X</option>
+      </select>
+      <p class="hint" id="audHint">Locked once the call starts.</p>
+      <h3><label for="lenSel">Longest call</label></h3>
+      <select id="lenSel" class="field sel wide">
+        <option value="180">3 minutes</option>
+        <option value="300">5 minutes</option>
+        <option value="600">10 minutes</option>
+      </select>
+    </div>
     <div class="v4box"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
       <div class="opts" role="group" aria-labelledby="v4Lbl">
         <button type="button" id="v4Off" data-v="0" aria-pressed="true">Paper art</button>
         <button type="button" id="v4On" data-v="1" aria-pressed="false">Painted V4</button>
       </div>
       <div id="v4Opts" hidden>
-        <h3><label for="audSel">Who's on the call?</label></h3>
-        <select id="audSel" class="field sel wide">
-          <option value="-1">Little kids, under 9</option>
-          <option value="0">Family</option>
-          <option value="1">Bigger kids, 9 to 17</option>
-          <option value="2">18+ After hours</option>
-          <option value="3">Adults Only X</option>
-        </select>
-        <p class="hint" id="audHint">Locked once the call starts.</p>
         <h3><label for="roomSel">Room</label></h3>
         <select id="roomSel" class="field sel wide"><option value="shuffle">Shuffle (new room each call)</option></select>
         <h3>Snow and motion</h3>
@@ -380,12 +388,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         </div>
         <label class="slide">Background motion <input type="range" id="ambSl" min="0" max="100" value="75"></label>
         <label class="slide">Acting intensity <input type="range" id="powSl" min="10" max="100" value="74"></label>
-        <h3><label for="lenSel">Longest call</label></h3>
-        <select id="lenSel" class="field sel wide">
-          <option value="180">3 minutes</option>
-          <option value="300">5 minutes</option>
-          <option value="600">10 minutes</option>
-        </select>
       </div>
     </div>
     <div><h3><label for="noseSel">Rudolph's nose sound</label></h3>
@@ -439,6 +441,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #v4Opts[hidden]{display:none}
 #v4Opts h3{margin:6px 0 0}
 .sel.wide{width:100%;flex:none}
+.audbox{display:flex;flex-direction:column;gap:8px}.audbox h3{margin:6px 0 0}
 .slide{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800}
 .slide input{width:100%;accent-color:#cf3b30;height:28px}
 #v4Canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;display:block;background:#0b1620}
@@ -565,11 +568,13 @@ function setDot(id,cls){$(id).className="dot "+cls}
 /* ---------- reading the agent's lines ----------
    The agent marks other characters with voice tags: <MrsClaus>...</MrsClaus> and <Rusty>...</Rusty>.
    Untagged text is Santa. Audio tags like [chuckles] are performed, not shown. */
-var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa"};
-function fireRud(raw){var re=/<\s*rudolph\s*>([\s\S]*?)<\s*\/\s*rudolph\s*>/gi,m;
-  while((m=re.exec(raw||""))){var a=m[1].toLowerCase();rudolph(/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
+var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa",rudolph:"rudolph"};
+/* <Rudolph>nod</Rudolph> style tags are actions; any other words inside <Rudolph> are his (rare) spoken lines */
+var RUD_ACT=/<\s*rudolph\s*>\s*\(?\s*(nods?|shakes?|blinks?|yes|no)\s*\)?\s*[.!]?\s*<\s*\/\s*rudolph\s*>/gi;
+function fireRud(raw){var m;RUD_ACT.lastIndex=0;
+  while((m=RUD_ACT.exec(raw||""))){var a=m[1].toLowerCase();rudolph(/shake|^no$/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink")}}
 function segments(raw){
-  raw=(raw||"").replace(/<\s*rudolph\s*>[\s\S]*?(<\s*\/\s*rudolph\s*>|$)/gi," ");
+  raw=(raw||"").replace(RUD_ACT," ");
   var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
   function push(who,t){t=t.replace(/\[[^\]]*\]/g," ").replace(/<[^>]*>/g," ").replace(/\s*[\u2014\u2013]\s*/g,", ").replace(/\s+/g," ").trim();
     if(!t)return;var n=t.replace(/\s/g,"").length;
@@ -589,11 +594,22 @@ var V4={on:false,np:null,turn:0,heard:false,poll:null,quiet:0,rudT:null,back:"sa
 var ROOMS=["Fireside","Toy workshop","Mrs. Claus's bakery","Reindeer stable","Sleigh rooftop","Northern lights","North Pole mailroom","Christmas tree","Ice palace"];
 var ROOM_TALK=["by the crackling fireplace in the family room, with candles, stockings and a wreath","in the toy workshop, with toy trains, model planes and a rocking horse","in Mrs. Claus's bakery, with gingerbread cooling on racks and copper pans","in the reindeer stable, with a lantern, hay and harness bells","on a snowy rooftop next to the sleigh, looking over the village at night","outside under the northern lights beside a frozen lake","in the North Pole mailroom, with sacks of letters and a green desk lamp","beside the big Christmas tree, with presents and a rocking horse","outside the ice palace at sunset"];
 var AUD=[
- {t:-1,name:"little kids under 9",brief:"AUDIENCE: little kids under 9. This overrides the cheekiness level. Be magical, gentle, silly and encouraging. No roasts, no naughty list threats or shaming, no sarcasm. One simple playful question at a time, like how old are you or what do you like to do for fun. Accept silence or a change of subject. Never ask for school, address, contact details, passwords or online handles, and never promise a specific gift. Rusty is a silly workshop mechanic who accidentally wrapped his own lunch and now it is on the sleigh; he laughs at himself and invites the child to help. Mrs. Claus is warm and kind. Nothing about alcohol or grown-up jokes."},
- {t:0,name:"the whole family",brief:"AUDIENCE: family, all ages together. This overrides the cheekiness level. Wholesome humour for everyone, gentle teasing only, no naughty list shaming. Never ask for school, address, contact details or online handles, and never promise a specific gift. Rusty stays silly, never mean. Nothing about alcohol or grown-up jokes."},
- {t:1,name:"bigger kids, 9 to 17",brief:"AUDIENCE: bigger kids aged 9 to 17. Cheeky comebacks, playful sarcasm and funny stories are fine, at the current cheekiness level. Tease kindly, never mock the caller for real. Never ask for school, address, contact details or online handles. No alcohol, swearing or adult wordplay."},
- {t:2,name:"adults 18+",brief:"AUDIENCE: adults 18+, everyone on the call has confirmed they are adults. After hours mode: adult nostalgia (80s Nintendo, Cabbage Patch Kids, Sears Wish Book; 90s Game Boy, Tamagotchi, Furby; pogo stick mishaps), dry sarcasm and mischievous humour. Rusty starts mischievous even when sober, with dry cheeky banter and mock outrage followed by a laugh. Rusty may take an occasional sip of spiked eggnog (use the snack tool with Spiked eggnog). After one sip he gets cheeky, after two he loses his train of thought, after three he is very rosy and calls a sleigh taxi; stop at three. Gag: Mrs. Claus said half and half, apparently she meant the cream. No drinking challenges. Let the caller change the subject or stop."},
- {t:3,name:"adults only",brief:"AUDIENCE: adults only, everyone on the call has confirmed they are adults and opted into spicy humour. Innuendo, mild swearing, outrageous stories and roasting the caller are allowed because they opted in, but keep it witty rather than graphic, and stop if anyone asks. Rusty is outrageous; Mrs. Claus has a dry, cheeky wit; Santa is mischievous; Rudolph is embarrassed and stays out of it. Rusty may sip spiked eggnog (snack tool, Spiked eggnog): one sip cheeky, two loses his train of thought, three very rosy and calls a sleigh taxi; stop at three. No drinking challenges."}];
+ {t:-1,name:"little kids under 9",brief:"AUDIENCE: little kids under 9. This overrides the cheekiness level. Be magical, gentle, silly and encouraging. No roasts, no naughty list threats or shaming, no sarcasm, no wrong gift routine. Simple playful questions like how old are you or what do you like to do for fun, and it is fine if they do not answer. If cookies come up, Santa asks if Mrs. Claus will notice one missing, then: oh dear, is there evidence in my moustache? If they spot a shooting star, ask what they wished for and let them keep it secret. Rusty is a silly workshop mechanic who accidentally wrapped his own lunch and now it is on the sleigh; he laughs at himself and asks the child to help solve it. Rudolph is sweet and shy. Nothing about alcohol or grown-up jokes."},
+ {t:0,name:"the whole family",brief:"AUDIENCE: the whole family, young kids and adults together. This overrides the cheekiness level. Wholesome humour that works for everyone, gentle teasing only, no naughty list shaming, gentle version of the wrong gift routine at most. Grown-ups may get a nostalgic toy memory (Nintendo, Cabbage Patch Kids, the Sears Wish Book, Game Boy, Tamagotchi, Furby, a pogo stick mishap with a boot print on the ceiling). Rusty stays silly, never mean. Nothing about alcohol or grown-up jokes."},
+ {t:1,name:"bigger kids, 9 to 17",brief:"AUDIENCE: bigger kids and teens aged 9 to 17. Cheeky comebacks, playful sarcasm, funny stories, joke naughty list threats and the full wrong gift routine are all fine, at the current cheekiness level. Tease kindly, never mock the caller for real. No alcohol, no swearing, no innuendo."},
+ {t:2,name:"adults 18+",brief:"AUDIENCE: ADULTS ONLY, 18+, confirmed on the phone before the call. After hours at the North Pole: the big night is almost over and the cast is unwinding. This overrides the kids' limits and the cheekiness level. Mild swearing is fine (ass, hell, damn, crap, bloody), sarcasm, mischief and cheeky innuendo, roast the caller harder. Grown-up nostalgia works well (80s Nintendo and blowing into the cartridge, Cabbage Patch Kids, the Sears Wish Book, 90s Game Boy, Tamagotchi, Furby). DRINKS, everyone has a favourite: Santa does tequila shots and cinnamon schnapps (he calls it Sleigh Fuel), Mrs. Claus sips a Polar Bear, her peppermint white chocolate cocktail, and pretends it is mostly milk, Rusty drinks whatever drowns his frozen ass away: a Rusty Nail, of course, whisky, rum, or rum eggnog. Gags: Mrs. Claus said half and half, apparently she meant the cream; Santa insists schnapps counts as a vitamin; Rusty is still hungover from last year and is counting the minutes until this damn night is over so he can fly to Acapulco and meet some hot elves for New Year. Rusty can take a sip on screen with the snack tool, item Spiked eggnog: after one sip he gets cheekier, after two he loses his train of thought, after three he is very rosy and calls a sleigh taxi; stop him at three. Never pressure or dare the caller to drink and no drinking games. Rudolph is the designated driver, embarrassed by all of them. Keep it witty, not graphic, and stop if anyone asks."},
+ {t:3,name:"adults only, extra spicy",brief:"AUDIENCE: ADULTS ONLY X, 18+, confirmed on the phone before the call, everyone opted into spicy humour. This overrides the kids' limits and the cheekiness level. Crass, rude and hilarious: real swearing is allowed, outrageous stories, dirty innuendo and savage roasts of the caller, who asked for it. Santa is mischievous and loose after tequila shots and cinnamon schnapps (Sleigh Fuel), Mrs. Claus has a filthy dry wit behind her Polar Bear peppermint cocktail, Rusty is outrageous: hungover, drinking a Rusty Nail or rum eggnog to drown his frozen ass, counting the minutes until this night is over so he can fly to Acapulco and party with some hot elves for New Year, and he tells it all. Rudolph is the mortified designated driver: Nope! I'm staying out of that one. Rusty can sip on screen with the snack tool, item Spiked eggnog: one sip cheekier, two loses his train of thought, three very rosy and calls a sleigh taxi; stop at three. Never pressure or dare the caller to drink and no drinking games. Innuendo yes, explicit sex no. No slurs and no punching down at real groups. Stop a bit if anyone asks."}];
+/* what everyone is doing in each room, so the cast knows who is where */
+var SCENE=[
+ "Santa is in his armchair by the fire with a plate of cookies and a glass of milk. Mrs. Claus is in the next chair knitting. Rusty is fixing a broken stocking hook on the mantel. Rudolph is peeking in through the frosty window.",
+ "Santa is checking toys off the list at the workbench. Rusty is under a toy train with a wrench. Mrs. Claus pops in with a tray of cookies for the elves. Rudolph is watching the model planes from the doorway.",
+ "This is Mrs. Claus's kitchen, so she is in charge: she is taking gingerbread out of the oven. Santa keeps sneaking cookies off the cooling rack. Rusty is licking icing off a spoon. Rudolph is sniffing the gingerbread through the back door.",
+ "Rudolph is in his stall with the hay, nose glowing. Santa is checking the harness bells. Rusty is fixing a broken latch. Mrs. Claus brings carrots and a flask of cocoa.",
+ "Santa is on the snowy rooftop loading the sleigh, looking over the village. Rusty is tightening a runner. Mrs. Claus is shouting reminders from the chimney. Rudolph is hitched up and stamping to keep warm.",
+ "Everyone is outside by the frozen lake under the northern lights, taking a quiet break before the big night. Rudolph is lighting the way. Shooting stars happen here sometimes.",
+ "Santa is sorting letters in the mailroom under a green desk lamp. Mrs. Claus is reading one with crumbs inside. Rusty is buried under a mail sack. Rudolph is carrying a bag of letters in his mouth.",
+ "Everyone is by the big Christmas tree with presents and a rocking horse. Mrs. Claus is straightening the ornaments, Rusty is untangling the lights and losing, Santa is shaking the presents to guess them, Rudolph is lying by the tree.",
+ "The cast is outside the ice palace at sunset. Santa is admiring the ice towers. Rusty is complaining his feet are frozen. Mrs. Claus is wrapped in a shawl. Rudolph is sliding on the ice. Shooting stars happen here sometimes."];
 function audOf(t){for(var i=0;i<AUD.length;i++)if(AUD[i].t===t)return AUD[i];return AUD[0]}
 function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?t:-1}
 function v4Ready(){return V4.on&&V4.np}
@@ -619,14 +635,17 @@ function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();
 V4.speaker=function(who){
   if(!v4Ready()||!who||who==="none")return;
   if(who!=="rudolph")V4.back=who;
+  if(V4.rudT&&who===V4.back)return; /* Rudolph is mid nod: let it finish, then go back to the speaker */
+  if(who===V4.np.options().character)return;
   if(V4.rudT&&who!=="rudolph"){clearTimeout(V4.rudT);V4.rudT=null}
+  V4.mute=false;
   V4.np.character(who);
 };
 V4.rudolph=function(a){
   if(!v4Ready())return;
-  var np=V4.np;np.character("rudolph");
+  var np=V4.np;if(np.options().character!=="rudolph")V4.mute=true;np.character("rudolph");
   np.cue(V4.turn,a==="nod"?"Yes":a==="shake"?"No":"Shy",1800);
-  clearTimeout(V4.rudT);V4.rudT=setTimeout(function(){V4.rudT=null;np.character(V4.back||"santa")},2000);
+  clearTimeout(V4.rudT);V4.rudT=setTimeout(function(){V4.rudT=null;V4.mute=false;np.character(V4.back||"santa")},2000);
 };
 /* playback energy, every 40 ms, only from the agent's output */
 function v4Poll(){
@@ -634,7 +653,7 @@ function v4Poll(){
   V4.poll=setInterval(function(){
     if(!v4Ready()||!conv||textOnly)return;
     var v=0;try{v=conv.getOutputVolume()||0}catch(e){}
-    var lvl=Math.min(1,Math.max(0,(v-.01)*3.2));
+    var lvl=V4.mute?0:Math.min(1,Math.max(0,(v-.01)*3.2));
     if(lvl>.04){
       if(!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}
       V4.quiet=0;V4.np.level(V4.turn,lvl);
@@ -650,6 +669,7 @@ function v4RunSnack(){
   var who=p.item==="Gingerbread"?"santa":p.item==="Spiked eggnog"?"rusty":p.who;
   if(who&&who!==V4.np.options().character)V4.np.character(who);
   setTimeout(function(){
+    V4.np.cue(V4.turn,"Listening",200);
     var ok=V4.np.action(V4.turn,p.item,function(done){if(!done)return;
       if(p.item==="Spiked eggnog")ctx("(Rusty finished sip number "+V4.np.options().sips+" of his spiked eggnog.)")});
     if(!ok)V4.np.character(V4.back||"santa");
@@ -663,11 +683,11 @@ function v4CallStart(){
   v4Poll();
 }
 function v4CallEnd(){
-  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;
-  if(!V4.np)return;
-  V4.np.end();
+  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
   /* clear adult session state: back to the stored (never adult) audience */
   V4.tier=v4Tier();syncAud();
+  if(!V4.np)return;
+  V4.np.end();
   pickRoom();
   V4.np.setup({character:"santa",tier:V4.tier,location:V4.room,fps:15});
   if(V4.on){V4.np.start()}
@@ -690,8 +710,10 @@ function v4Tools(){
       item=/nog/.test(item)?"Spiked eggnog":/ginger/.test(item)?"Gingerbread":/milk/.test(item)?"Milk":/cookie/.test(item)?"Cookie":"";
       if(!item)return "Unknown snack.";
       if(item==="Spiked eggnog"&&V4.tier<2)return "Not available on this call.";
-      if(V4.gags.length&&V4.gags[V4.gags.length-1]===item)return "Just did that one, pick something else.";
-      V4.gags.push(item);
+      var last=V4.gags[V4.gags.length-1];
+      if(last&&last.item===item&&item!=="Spiked eggnog"&&Date.now()-last.at<60000)return "Just did that one, pick something else.";
+      if(V4.pending||(Date.now()-(last?last.at:0))<5000)return "Busy, try again in a moment.";
+      V4.gags.push({item:item,at:Date.now()});
       var who=String((p&&p.character)||"").toLowerCase().indexOf("rusty")>=0?"rusty":"santa";
       V4.pending={item:item,who:who,at:Date.now()};
       return "ok, it plays in the next pause";
@@ -699,9 +721,10 @@ function v4Tools(){
   };
 }
 function v4Context(){
-  if(!V4.on)return "";
-  var a=audOf(V4.tier),room=ROOMS[V4.room]||ROOMS[0];
-  return " "+a.brief+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking."+(V4.tier<2?" Do not use Spiked eggnog.":"");
+  var a=audOf(V4.tier);
+  if(!V4.on)return " "+a.brief;
+  var room=ROOMS[V4.room]||ROOMS[0];
+  return " "+a.brief+" WHO IS WHERE: "+(SCENE[V4.room]||SCENE[0])+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking."+(V4.tier<2?" Do not use Spiked eggnog.":"");
 }
 function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"Locked once the call starts."}
 function syncV4(){
@@ -760,7 +783,7 @@ function startTimer(){t0=Date.now();warned=false;LIMIT=Math.min(600,Math.max(60,
 function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
 function showOver(again){$("callover").style.display="";$("incoming").textContent=again?"Call ended":"Incoming call";$("callLbl").textContent=again?"Call back":"Answer"}
 function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()}
-function effLevel(){return V4.on&&V4.tier<=0?"mild":level}
+function effLevel(){return V4.tier<=0?"mild":level}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
 function ctx(t){try{if(conv&&status==="connected")conv.sendContextualUpdate(t)}catch(e){}}
 

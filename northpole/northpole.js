@@ -57,8 +57,22 @@ function preloadRest(){
 
 /* ---------- acting state ---------- */
 var allowed=[],reaction="",since=0,until=0,external=0,lastLevel=0,turn=-1,closed=-1,amp=0;
-var lastBlink=0,nextBlink=2200,sips=0,snack=null,deerState={r:"Listening",age:0,blink:false},mrsFrame=0;
+var lastBlink=0,nextBlink=2200,sips=0,snack=null,deerState={r:"Listening",age:0,blink:false,lean:0,open:false,openAt:0},mrsFrame=0;
 var rareAt=now()+15000;
+/* motion state: everything is driven by elapsed time, nothing by frame counts */
+var DT=33,prevT=0,shape=0,shapeAt=0,blinkDur=140,twoBlink=false,lastR="",kickAt=-1e9,noseX=273,noseY=292;
+var M={b:0,x:0,r:0,talk:0,kick:0,px:0,py:0};
+var RAD=.017453;
+function ease(q){q=q<0?0:q>1?1:q;return q*q*(3-2*q)}
+/* mouth shape from the smoothed voice level, with hysteresis and a short hold so it never chatters:
+   0 quiet, 2 or 4 mid shapes, 3 wide */
+function voiced(t){
+  var want=amp>(shape===3?.52:.62)?3:amp>(shape?.09:.14)?(Math.sin(t*.014)>.6?4:2):0;
+  if(want!==shape&&t-shapeAt>=(want?75:55)){shape=want;shapeAt=t}
+  return shape;
+}
+/* blink envelope 0..1: quick close, slower open */
+function lid(t){var x=t-lastBlink;return x>=blinkDur?0:ease(Math.min(x/45,(blinkDur-x)/70))}
 function allowList(who,tier){
   var a=["Listening","Jolly","Cheeky","Shocked","Laughing"];
   if(tier<0)a=["Listening","Jolly","Cheeky","Laughing"];
@@ -85,21 +99,45 @@ function act(r,ms){
 }
 
 /* ---------- canvases ---------- */
-var screen=null,sc=null,ctx=null,face,patch,figures,fg,prevFace,pf,mist,fog,rays,xfade,xf;
-var poseKey="",poseAt=-1e9,swapAt=-1e9;
+var screen=null,sc=null,ctx=null,face,patch,figures,fg,mist,fog,rays,xfade,xf,faceMix,mouthMix,deerMix;
+var fadeAt=-1e9,fadeMs=380,zoomAt=-1e9,holding=0;
 function mk(w,h){var c=document.createElement("canvas");c.width=w;c.height=h;return c}
 function makeBuffers(){
   ctx=mk(418,418).getContext("2d");
   face=mk(418,418);patch=face.getContext("2d");
   figures=mk(450,800);fg=figures.getContext("2d");
-  prevFace=mk(418,418);pf=prevFace.getContext("2d");
+  faceMix=mixer(418);mouthMix=mixer(418);deerMix=mixer(418);
   mist=mk(150,96);fog=mist.getContext("2d");rays=fog.createImageData(150,96);
   xfade=mk(450,800);xf=xfade.getContext("2d");
 }
 
+/* running dissolve: a small buffer that eases toward its target image (exact linear blend, alpha safe).
+   It costs one extra draw only while something is changing, and holds no frame history. */
+function mixer(d){var c=mk(d,d);return {c:c,g:c.getContext("2d"),d:d,key:null,group:null,left:0,last:0}}
+function mixTo(m,src,key,group,t,tau,ox,oy){
+  var g=m.g;ox=ox||0;oy=oy||0;
+  if(m.group!==group||m.key===null){m.group=group;m.key=key;m.left=0;g.globalCompositeOperation="copy";g.drawImage(src,ox,oy);g.globalCompositeOperation="source-over"}
+  else{
+    if(key!==m.key){m.key=key;m.left=1}
+    if(m.left>0){
+      var a=1-Math.exp(-Math.min(120,Math.max(1,t-m.last))/tau);m.left*=1-a;
+      if(m.left<.03){m.left=0;g.globalCompositeOperation="copy";g.drawImage(src,ox,oy)}
+      else{g.globalCompositeOperation="destination-out";g.globalAlpha=a;g.fillStyle="#000";g.fillRect(0,0,m.d,m.d);g.globalCompositeOperation="lighter";g.drawImage(src,ox,oy);g.globalAlpha=1}
+      g.globalCompositeOperation="source-over";
+    }
+  }
+  m.last=t;return m.c;
+}
+/* dissolve the whole picture from a snapshot of what is on screen now (character, room and snack changes) */
+function snapshot(ms,t){
+  if(!screen||!xf)return false;
+  xf.globalCompositeOperation="copy";xf.drawImage(screen,0,0);xf.globalCompositeOperation="source-over";
+  fadeAt=t||now();fadeMs=ms;return true;
+}
+
 /* feathered feature masks (V2 masks, kept as supplied) */
 var layers=new WeakMap();
-function feature(tile,part,elf){
+function layer(tile,part,elf){
   var cache=layers.get(tile);if(!cache){cache={};layers.set(tile,cache)}
   if(!cache[part]){
     var surface=mk(418,418),g=surface.getContext("2d");
@@ -116,7 +154,11 @@ function feature(tile,part,elf){
     }
     g.globalCompositeOperation="source-in";g.drawImage(tile,0,0);cache[part]=surface;
   }
-  ctx.drawImage(cache[part],0,0);
+  return cache[part];
+}
+function feature(tile,part,elf,alpha){
+  if(alpha<=.01)return;
+  ctx.globalAlpha=alpha>1?1:alpha;ctx.drawImage(layer(tile,part,elf),0,0);ctx.globalAlpha=1;
 }
 
 /* ---------- atmosphere (behind the faces) ---------- */
@@ -212,12 +254,19 @@ var meteorDir=1;
 function rudolph(c,t){
   var r=deerState.r,age=deerState.age,nod=r==="Yes",no=r==="No",shy=r==="Shy",shock=r==="Shocked";
   var wave=Math.sin(Math.min(1,Math.max(0,age/1600))*Math.PI*4);
-  var frame=shy?3:no?4:shock?2:r==="Smile"||amp>.17?1:deerState.blink?5:0;
-  var xy=[[273,292],[273,289],[273,288],[275,313],[287,294],[273,292]][frame],x=xy[0],y=xy[1];
+  /* his mouth opens on the peaks of the voice (above its own running average), so it flaps with syllables */
+  var open=shape===3||(shape>0&&amp>M.talk*.95+.02);
+  if(open!==deerState.open&&t-deerState.openAt>=80){deerState.open=open;deerState.openAt=t}
+  var frame=shy?3:no?4:shock?2:r==="Smile"||deerState.open?1:deerState.blink?5:0;
+  var xy=[[273,292],[273,289],[273,288],[275,313],[287,294],[273,292]][frame];
+  /* the nose light glides with the dissolve instead of jumping between frames */
+  var f=1-Math.exp(-DT/45);noseX+=(xy[0]-noseX)*f;noseY+=(xy[1]-noseY)*f;
+  deerState.lean+=((shy?-.06:0)-deerState.lean)*(1-Math.exp(-DT/110));
+  var x=noseX,y=noseY,sy=.006*M.b+.004*M.talk+M.kick;
   c.save();
-  c.translate(225+(no?wave*17:0),560+Math.sin(t*.002)*2+(nod?wave*16:0));
-  c.rotate(no?wave*.065:shy?-.06:0);c.scale(1.16,1.16);c.translate(-264,-264);
-  c.drawImage(art.rudolph[frame],0,0,512,512);
+  c.translate(225+M.x+(no?wave*17:0),560-288*sy-1.2*M.talk+(nod?wave*16:0));
+  c.rotate((no?wave*.065:0)+deerState.lean+M.r*.8*RAD);c.scale(1.16*(1+.002*M.b),1.16*(1+sy));c.translate(-264,-264);
+  c.drawImage(mixTo(deerMix,art.rudolph[frame],frame,"deer",t,45),0,0,512,512);
   var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0));
   var light=c.createRadialGradient(x,y,2,x,y,47+strength*45);
   light.addColorStop(0,"#ffac8c");light.addColorStop(.24,"#ff1414");light.addColorStop(.54,"#ff121274");light.addColorStop(1,"#ff000000");
@@ -244,10 +293,18 @@ var EDGES={elf:[
  "M0 336 L72 285 L200 255 L233 418 H0Z",
  "M0 315 L76 268 L218 250 L250 418 H0Z",
  "M0 373 L63 317 L142 264 L219 316 L224 418 H0Z"]};
+var MRS_DX=[0,5,11,0,4,10,-1,4,8],MRS_DY=[0,0,0,1,1,1,0,0,0];
 var edgePaths={};
 function edge(elf,idx){var k=(elf?"e":"s")+idx;return edgePaths[k]||(edgePaths[k]=new Path2D(EDGES[elf?"elf":"santa"][idx]))}
 function portrait(c,i,t,sway,beat){
-  if(S.who==="mrs"){var h=554+3*Math.sin(t*.002)+beat*8;c.drawImage(art.mrs[mrsFrame],i===2?-93:-69,812-h,h,h);return}
+  if(S.who==="mrs"){
+    /* whole-frame character: frames dissolve into each other, and she breathes from the bottom edge (which stays off screen) */
+    var h=554,grow=.004*M.talk+beat*.0145+M.kick;
+    c.save();c.translate((i===2?-93:-69)+h/2+M.x,812);c.rotate(M.r*.6*RAD);
+    c.scale(1+.0025*M.b+grow,1+.0065*M.b+grow);
+    /* her nine frames sit a few pixels apart on the sheet; MRS_DX and MRS_DY line them up so her body holds still when the frame changes */
+    c.drawImage(mixTo(faceMix,art.mrs[mrsFrame],mrsFrame,"mrs",t,36,MRS_DX[mrsFrame],MRS_DY[mrsFrame]),-h/2,-h,h,h);c.restore();return;
+  }
   if(S.who==="rudolph"){rudolph(c,t);return}
   var elf=S.who==="rusty",body=elf?art.cast:art.jolly;
   if(!body)return;
@@ -265,8 +322,10 @@ function portrait(c,i,t,sway,beat){
   else{
     var dx=[49,-26,27,41,-30,14,-30,41,-19][i];
     var scale=(elf?.722:(i===0?.466:.61))+[0,.022,.034,0,.016,-.01,.025,0,.01][i];
-    fg.translate(225+dx*(elf?1:i===0?0:.48),(elf?391:i===0?211:318)+3*Math.sin(t*.00165)-8*beat);
-    fg.rotate(sway*.017453);fg.scale(scale,scale);fg.translate(-anchor,-eye);
+    /* breathing: the group swells a touch from the bottom of the picture, so the head and shoulders rise and fall */
+    var y0=elf?391:i===0?211:318,sy=.006*M.b+.004*M.talk+M.kick;
+    fg.translate(225+dx*(elf?1:i===0?0:.48)+M.x,y0-(800-y0)*sy-1.2*M.talk-8*beat);
+    fg.rotate((sway+M.r)*RAD);fg.scale(scale*(1+.0025*M.b+.5*M.kick),scale*(1+sy));fg.translate(-anchor,-eye);
   }
   if(!elf)fg.drawImage(body,0,0);else fg.drawImage(body,x0,0,746,1024,x0,0,746,1024);
   fg.translate(anchor,eye);fg.rotate(elf?.015:0);fg.scale(z,z);
@@ -282,19 +341,18 @@ function portrait(c,i,t,sway,beat){
 }
 function paint(t,sway,beat){
   var c=sc,i=S.location,w=941/3,h=1672/3;
+  /* the room sits a hair oversized and drifts very slowly, like a hand-held camera; it never shows an edge */
+  c.save();c.translate(225+M.px,400+M.py);c.scale(1.016,1.016);c.translate(-225,-400);
   if(art.places)c.drawImage(art.places,i%3*w+2,Math.floor(i/3)*h+2,w-4,h-4,0,0,450,800);
   var shade=c.createLinearGradient(0,0,0,800);shade.addColorStop(0,"#0415283a");shade.addColorStop(.38,"#04152808");shade.addColorStop(.72,"#04152808");shade.addColorStop(1,"#05142247");
   c.fillStyle=shade;c.fillRect(0,0,450,800);
   atmosphere(c,i,t);
+  c.restore();
   if(snack){
     var elapsed=t-snack.start,seq=art[S.who==="santa"?"cookies":"nog"];
-    if(elapsed>=3400){
-      var done=snack;snack=null;
-      if(done.name==="Spiked eggnog"&&S.tier>=2&&S.who==="rusty")sips=Math.min(3,sips+1);
-      if(done.cb)try{done.cb(true)}catch(e){}
-    }else if(seq){
+    if(seq){
       var base=snack.row*3;
-      [[0,0],[1,850],[2,1790]].forEach(function(p){var tile=seq[base+p[0]];if(!tile)return;ctx.globalAlpha=Math.max(0,Math.min(1,(elapsed-p[1])/160));ctx.drawImage(tile,0,0)});
+      [[0,0],[1,850],[2,1790]].forEach(function(p){var tile=seq[base+p[0]];if(!tile)return;ctx.globalAlpha=Math.max(0,Math.min(1,(elapsed-p[1])/200));ctx.drawImage(tile,0,0)});
       ctx.globalAlpha=1;
     }
   }
@@ -312,47 +370,81 @@ function frame(t){
 }
 function render(t){
   var a=art[S.who];
-  if(!a||!art.places){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800);return}
+  if(!a||!art.places){
+    /* art still loading: keep the last picture up for a moment instead of flashing an empty screen */
+    if(holding&&t-holding<4000){sc.drawImage(xfade,0,0);fadeAt=t;zoomAt=t}
+    else{holding=0;sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
+    prevT=t;return;
+  }
+  holding=0;
+  DT=Math.min(120,Math.max(1,t-prevT));prevT=t;
+  if(snack&&t-snack.start>=3400){
+    var done=snack;snack=null;snapshot(240,t);
+    if(done.name==="Spiked eggnog"&&S.tier>=2&&S.who==="rusty")sips=Math.min(3,sips+1);
+    if(done.cb)try{done.cb(true)}catch(e){}
+  }
   var elf=S.who==="rusty",k=S.intensity;
   var r=t<until?reaction:S.personality,level=t-lastLevel<160?external:0,age=t-since;
-  amp+=(level-amp)*(level>amp?.65:.36);
+  amp+=(level-amp)*(1-Math.exp(-DT/(level>amp?31:74)));
   if(sips&&t>=until)r=sips===1?"Cheeky":sips===2?"Tipsy":"Drunk";
   if(allowed.indexOf(r)<0)r=S.personality;
   var laugh=r==="Laughing",beat=laugh&&age<1260?Math.pow(Math.sin(Math.PI*(age%420)/420),2):0;
   var drunk=r==="Tipsy"||r==="Drunk",mad=["Angry","Furious","Grumpy","Rude"].indexOf(r)>=0,wild=r==="Crazed"||r==="Shocked";
   var pose=mad?8:wild?6:r==="Sad"||(elf&&(drunk||r==="Roast"||r==="Cheeky"))?7:laugh&&beat>.36?5:r==="Jolly"?2:0;
-  if(t>nextBlink){lastBlink=t;nextBlink=t+1800+Math.random()*3600+(Math.random()<.15?2500:0)}
-  var blink=t-lastBlink<115||drunk&&Math.sin(t*.0028)>.96;
-  if(S.who==="mrs"){
-    mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:blink?1:amp>.58?3:amp>.14?(Math.sin(t*.014)>.6?4:2):r==="Jolly"?2:0;
-    paint(t,0,beat*k);cross(t);return;
+  var sh=voiced(t);
+  /* a change of expression gives a tiny settle, and people often blink as their face changes */
+  if(r!==lastR){if(lastR){kickAt=t;if(Math.random()<.4&&nextBlink-t>250)nextBlink=t+60}lastR=r}
+  /* blinks: uneven gaps, the odd quick double blink, the odd long stare; Mrs. Claus waits for a pause in her speech */
+  if(t>nextBlink){
+    if(S.who==="mrs"&&sh)nextBlink=t+220;
+    else{
+      lastBlink=t-18;blinkDur=125+Math.random()*60;
+      if(!twoBlink&&Math.random()<.13){twoBlink=true;nextBlink=t+blinkDur+70+Math.random()*90}
+      else{twoBlink=false;nextBlink=t+(Math.random()<.18?900+Math.random()*900:2000+Math.random()*3400)+(Math.random()<.15?2600:0)}
+    }
   }
-  if(S.who==="rudolph"){deerState={r:r,age:age,blink:blink};paint(t,0,0);cross(t);return}
-  ctx.globalAlpha=1;ctx.drawImage(a[pose],0,0);
-  if(blink&&!laugh&&pose!==8&&pose!==6)feature(a[1],"blink",elf);
+  var shut=lid(t),blink=shut>.45;
+  /* idle life: breathing, a slow drift of the head and shoulders, a small lift while speaking */
+  var ph=t*.0015,kq=(t-kickAt)/340;
+  M.b=Math.sin(ph+.35*Math.sin(ph));
+  M.x=1.5*Math.sin(t*.00041+.7)+.8*Math.sin(t*.00093);
+  M.r=.3*Math.sin(t*.00033)+.15*Math.sin(t*.00079+2.1);
+  M.talk+=(amp-M.talk)*(1-Math.exp(-DT/110));
+  M.kick=kq<1?.007*Math.sin(Math.PI*Math.min(1,kq*1.6))*(1-kq):0;
+  M.px=2*Math.sin(t*.00023+1.3)+.8*Math.sin(t*.00061);M.py=2.2*Math.sin(t*.00019)+.8*Math.cos(t*.00053);
+  if(S.who==="mrs"){
+    mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:blink?1:sh||(r==="Jolly"?2:0);
+    show(t,0,beat*k);return;
+  }
+  if(S.who==="rudolph"){deerState.r=r;deerState.age=age;deerState.blink=blink;show(t,0,0);return}
+  /* the face: pose, mouth and eyes each ease to their target, so nothing snaps */
+  ctx.globalAlpha=1;ctx.drawImage(mixTo(faceMix,a[pose],pose,S.who,t,60),0,0);
+  if(!laugh&&pose!==8&&pose!==6)feature(a[1],"blink",elf,drunk?Math.max(shut,ease((Math.sin(t*.0028)-.9)/.07)):shut);
   var talking=t-lastLevel<400;
-  var mouth=laugh?(beat>.36?5:4):amp>.62?3:amp>.14?(Math.sin(t*.014)>.6?4:2):talking?0:pose;
-  if(mouth!==pose)feature(a[mouth],"mouth",elf);
-  if(!blink&&r==="Cheeky"&&Math.sin(t*.003)>.98)feature(a[1],"wink",elf);
-  /* soften whole-pose changes: a short dissolve from the previous face, same registration, so no doubled features */
-  var key=S.who+pose;
-  if(key!==poseKey){if(poseKey&&poseKey.slice(0,-1)===S.who){pf.clearRect(0,0,418,418);pf.drawImage(lastFace,0,0);poseAt=t}poseKey=key}
-  if(t-poseAt<140){ctx.globalAlpha=1-(t-poseAt)/140;ctx.drawImage(prevFace,0,0);ctx.globalAlpha=1}
-  lfc.clearRect(0,0,418,418);lfc.drawImage(ctx.canvas,0,0);
+  var mouth=laugh?(beat>.36?5:4):sh?sh:talking?0:pose;
+  ctx.drawImage(mixTo(mouthMix,layer(a[mouth],"mouth",elf),mouth,S.who,t,laugh?30:38),0,0);
+  if(r==="Cheeky"&&shut<.05)feature(a[1],"wink",elf,ease((Math.sin(t*.003)-.965)/.025));
   var sway=drunk?(r==="Drunk"?3:1.5)*Math.sin(t*.0027)*k:0;
-  paint(t,sway,beat*k);cross(t);
+  show(t,sway,beat*k);
 }
-var lastFace=mk(418,418),lfc=lastFace.getContext("2d");
-/* soften character changes: dissolve from a snapshot of the previous character over 260 ms */
-function cross(t){if(t-swapAt<260){sc.globalAlpha=1-(t-swapAt)/260;sc.drawImage(xfade,0,0);sc.globalAlpha=1}}
+/* one finished picture: a character change lands with a small eased push-in (always at or above full size,
+   so no edge can show), then any running dissolve from the previous picture goes on top */
+function show(t,sway,beat){
+  var zq=(t-zoomAt)/640,zoom=zq>=0&&zq<1;
+  if(zoom){var z=1+.034*Math.pow(1-zq,3);sc.save();sc.translate(225,330);sc.scale(z,z);sc.translate(-225,-330)}
+  paint(t,sway,beat);
+  if(zoom)sc.restore();
+  var q=(t-fadeAt)/fadeMs;
+  if(q<1){sc.globalAlpha=1-ease(q);sc.drawImage(xfade,0,0);sc.globalAlpha=1}
+}
 
 /* ---------- public API ---------- */
 function validTurn(id){return Number.isInteger(id)&&id>closed&&id>=turn}
 function setWho(who,snap){
   if(CAST.indexOf(who)<0||who===S.who)return false;
-  if(snap!==false&&screen&&art[S.who]){xf.clearRect(0,0,450,800);xf.drawImage(screen,0,0);swapAt=now()}
+  if(snap!==false&&screen&&art[S.who]&&snapshot(300)){zoomAt=fadeAt;holding=fadeAt}
   if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
-  S.who=who;S.personality="";reaction="";until=0;poseKey="";loadFor(who);snackSheets().forEach(need);refresh(false);return true;
+  S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";loadFor(who);snackSheets().forEach(need);refresh(false);return true;
 }
 var NP={
   rooms:ROOMS.slice(),
@@ -367,7 +459,7 @@ var NP={
     o=o||{};
     if(CAST.indexOf(o.character)>=0&&o.character!==S.who)setWho(o.character,false);
     if(o.tier!==undefined){var tr=Math.round(clamp(o.tier,-1,3,-1));if(tr!==S.tier){S.tier=tr;sips=0;snack=null}}
-    if(o.location!==undefined){var l=o.location;if(typeof l==="string")l=ROOMS.indexOf(l);l=Math.round(clamp(l,0,8,0));S.location=l}
+    if(o.location!==undefined){var l=o.location;if(typeof l==="string")l=ROOMS.indexOf(l);l=Math.round(clamp(l,0,8,0));if(l!==S.location&&running&&startAt)snapshot(420);S.location=l}
     if(o.intensity!==undefined)S.intensity=clamp(o.intensity,.1,1,.74);
     if(o.ambience!==undefined)S.ambience=clamp(o.ambience,0,1,.75);
     if(o.snow!==undefined)S.snow=!!o.snow;
@@ -393,14 +485,14 @@ var NP={
     if(name==="Spiked eggnog"&&(S.tier<2||S.who!=="rusty"))return false;
     if(S.who==="rusty"&&!(art.nog&&art.nog[menu().indexOf(name)*3]))return false;
     if(S.who==="santa"&&!art.cookies)return false;
-    reaction="";until=0;snack={name:name,start:now(),row:menu().indexOf(name),cb:cb};return true;
+    reaction="";until=0;if(running)snapshot(240);snack={name:name,start:now(),row:menu().indexOf(name),cb:cb};return true;
   },
   retro:function(id){return id===turn&&id>closed?memory():false},
   star:function(){if(SKY.indexOf(S.location)<0||meteorStart>=0)return false;meteorStart=now();meteorDir=-meteorDir;return true},
   onstar:null,
   interrupt:function(){
-    closed=turn;until=0;reaction="";external=0;amp=0;
-    if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
+    closed=turn;until=0;reaction="";external=0;
+    if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   },
   end:function(){
     NP.interrupt();sips=0;storyUsed=[];startAt=0;
