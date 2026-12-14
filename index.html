@@ -357,6 +357,37 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </div>
       <p class="hint">You can change this in the middle of a call. Santa notices.</p>
     </div>
+    <div class="v4box"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
+      <div class="opts" role="group" aria-labelledby="v4Lbl">
+        <button type="button" id="v4Off" data-v="0" aria-pressed="true">Paper art</button>
+        <button type="button" id="v4On" data-v="1" aria-pressed="false">Painted V4</button>
+      </div>
+      <div id="v4Opts" hidden>
+        <h3><label for="audSel">Who's on the call?</label></h3>
+        <select id="audSel" class="field sel wide">
+          <option value="-1">Little kids, under 9</option>
+          <option value="0">Family</option>
+          <option value="1">Bigger kids, 9 to 17</option>
+          <option value="2">18+ After hours</option>
+          <option value="3">Adults Only X</option>
+        </select>
+        <p class="hint" id="audHint">Locked once the call starts.</p>
+        <h3><label for="roomSel">Room</label></h3>
+        <select id="roomSel" class="field sel wide"><option value="shuffle">Shuffle (new room each call)</option></select>
+        <h3>Snow and motion</h3>
+        <div class="row">
+          <button type="button" class="wide" id="snowBtn" aria-pressed="true">Snow on</button>
+        </div>
+        <label class="slide">Background motion <input type="range" id="ambSl" min="0" max="100" value="75"></label>
+        <label class="slide">Acting intensity <input type="range" id="powSl" min="10" max="100" value="74"></label>
+        <h3><label for="lenSel">Longest call</label></h3>
+        <select id="lenSel" class="field sel wide">
+          <option value="180">3 minutes</option>
+          <option value="300">5 minutes</option>
+          <option value="600">10 minutes</option>
+        </select>
+      </div>
+    </div>
     <div><h3><label for="noseSel">Rudolph's nose sound</label></h3>
       <div class="row">
         <select id="noseSel" class="field sel">
@@ -404,6 +435,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
 .adv{font-size:14px}.adv summary{cursor:pointer;min-height:32px}
 .adv input{width:100%;font:16px var(--font-body);padding:8px;border:3px solid var(--ink);border-radius:8px;margin-top:4px}
+#v4Opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+#v4Opts[hidden]{display:none}
+#v4Opts h3{margin:6px 0 0}
+.sel.wide{width:100%;flex:none}
+.slide{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800}
+.slide input{width:100%;accent-color:#cf3b30;height:28px}
+#v4Canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;display:block;background:#0b1620}
+.artv4 #scene{display:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
 <script>
@@ -491,7 +530,7 @@ function svgRudolph(act){
 var ART=window.SantaArt||{};
 function setMouth(w,i){try{(ART.mouth||svgMouth)(w,i)}catch(e){}}
 function wiggle(w){try{(ART.wiggle||svgWiggle)(w)}catch(e){}}
-function rudolph(a){try{noseSound()}catch(e){}try{(ART.rudolph||svgRudolph)(a)}catch(e){}}
+function rudolph(a){try{noseSound()}catch(e){}if(V4.on){V4.rudolph(a);return}try{(ART.rudolph||svgRudolph)(a)}catch(e){}}
 function restAll(){try{(ART.rest||svgRest)()}catch(e){}}
 
 /* ---------- Rudolph's nose sound: three original synth sounds, or a file the user picks (kept on this device only) ---------- */
@@ -541,6 +580,138 @@ function segments(raw){
 }
 function whoAt(segs,count){var c=0;for(var i=0;i<segs.length;i++){c+=segs[i].n;if(count<c)return i}return segs.length?segs.length-1:-1}
 
+
+/* ---------- North Pole V4 painted cast (feature flag: gear > Painted V4, or ?v4=1 / ?v4=0) ----------
+   The renderer lives in northpole/northpole.js and is only loaded when the flag is on.
+   Mouths follow the agent's playback energy (never the caller's mic). Turn IDs only go up. */
+var V4={on:false,np:null,turn:0,heard:false,poll:null,quiet:0,rudT:null,back:"santa",tier:-1,room:-1,pending:null,gags:[]};
+(function(){var q=/[?&]v4=([01])/.exec(location.search);if(q)store.set("v4",q[1])})();
+var ROOMS=["Fireside","Toy workshop","Mrs. Claus's bakery","Reindeer stable","Sleigh rooftop","Northern lights","North Pole mailroom","Christmas tree","Ice palace"];
+var ROOM_TALK=["by the crackling fireplace in the family room, with candles, stockings and a wreath","in the toy workshop, with toy trains, model planes and a rocking horse","in Mrs. Claus's bakery, with gingerbread cooling on racks and copper pans","in the reindeer stable, with a lantern, hay and harness bells","on a snowy rooftop next to the sleigh, looking over the village at night","outside under the northern lights beside a frozen lake","in the North Pole mailroom, with sacks of letters and a green desk lamp","beside the big Christmas tree, with presents and a rocking horse","outside the ice palace at sunset"];
+var AUD=[
+ {t:-1,name:"little kids under 9",brief:"AUDIENCE: little kids under 9. This overrides the cheekiness level. Be magical, gentle, silly and encouraging. No roasts, no naughty list threats or shaming, no sarcasm. One simple playful question at a time, like how old are you or what do you like to do for fun. Accept silence or a change of subject. Never ask for school, address, contact details, passwords or online handles, and never promise a specific gift. Rusty is a silly workshop mechanic who accidentally wrapped his own lunch and now it is on the sleigh; he laughs at himself and invites the child to help. Mrs. Claus is warm and kind. Nothing about alcohol or grown-up jokes."},
+ {t:0,name:"the whole family",brief:"AUDIENCE: family, all ages together. This overrides the cheekiness level. Wholesome humour for everyone, gentle teasing only, no naughty list shaming. Never ask for school, address, contact details or online handles, and never promise a specific gift. Rusty stays silly, never mean. Nothing about alcohol or grown-up jokes."},
+ {t:1,name:"bigger kids, 9 to 17",brief:"AUDIENCE: bigger kids aged 9 to 17. Cheeky comebacks, playful sarcasm and funny stories are fine, at the current cheekiness level. Tease kindly, never mock the caller for real. Never ask for school, address, contact details or online handles. No alcohol, swearing or adult wordplay."},
+ {t:2,name:"adults 18+",brief:"AUDIENCE: adults 18+, everyone on the call has confirmed they are adults. After hours mode: adult nostalgia (80s Nintendo, Cabbage Patch Kids, Sears Wish Book; 90s Game Boy, Tamagotchi, Furby; pogo stick mishaps), dry sarcasm and mischievous humour. Rusty starts mischievous even when sober, with dry cheeky banter and mock outrage followed by a laugh. Rusty may take an occasional sip of spiked eggnog (use the snack tool with Spiked eggnog). After one sip he gets cheeky, after two he loses his train of thought, after three he is very rosy and calls a sleigh taxi; stop at three. Gag: Mrs. Claus said half and half, apparently she meant the cream. No drinking challenges. Let the caller change the subject or stop."},
+ {t:3,name:"adults only",brief:"AUDIENCE: adults only, everyone on the call has confirmed they are adults and opted into spicy humour. Innuendo, mild swearing, outrageous stories and roasting the caller are allowed because they opted in, but keep it witty rather than graphic, and stop if anyone asks. Rusty is outrageous; Mrs. Claus has a dry, cheeky wit; Santa is mischievous; Rudolph is embarrassed and stays out of it. Rusty may sip spiked eggnog (snack tool, Spiked eggnog): one sip cheeky, two loses his train of thought, three very rosy and calls a sleigh taxi; stop at three. No drinking challenges."}];
+function audOf(t){for(var i=0;i<AUD.length;i++)if(AUD[i].t===t)return AUD[i];return AUD[0]}
+function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?t:-1}
+function v4Ready(){return V4.on&&V4.np}
+function v4Load(){
+  if(V4.np||V4.loading)return V4.loading;
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.0";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  .then(function(np){
+    if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
+    var cv=document.createElement("canvas");cv.id="v4Canvas";cv.setAttribute("aria-hidden","true");$("artSlot").appendChild(cv);
+    V4.np=np;np.onstar=function(){if(status==="connected")ctx("(A shooting star just crossed the sky behind you. If the caller mentions it, ask what they wished for and let them keep it secret.)")};
+    return np.init(cv,v4Settings()).then(function(){applyV4Visible();np.setup({fps:15});np.start();return np});
+  });
+  return V4.loading;
+}
+function pickRoom(){var r=store.get("room","shuffle");V4.room=r==="shuffle"?Math.floor(Math.random()*9):Math.min(8,Math.max(0,parseInt(r,10)||0))}
+function v4Settings(){
+  if(V4.room<0)pickRoom();
+  return {character:"santa",tier:V4.tier,location:V4.room,snow:store.get("snow","1")==="1",ambience:+store.get("amb","75")/100,intensity:+store.get("pow","74")/100};
+}
+function applyV4Visible(){$("artSlot").classList.toggle("artv4",V4.on&&!!V4.np);var c=$("v4Canvas");if(c)c.style.display=V4.on?"":"none";
+  if(V4.np){if(V4.on)V4.np.resume();else V4.np.pause()}}
+function setV4(on){V4.on=on;store.set("v4",on?"1":"0");syncV4();if(on){v4Load();applyV4Visible()}else applyV4Visible()}
+V4.speaker=function(who){
+  if(!v4Ready()||!who||who==="none")return;
+  if(who!=="rudolph")V4.back=who;
+  if(V4.rudT&&who!=="rudolph"){clearTimeout(V4.rudT);V4.rudT=null}
+  V4.np.character(who);
+};
+V4.rudolph=function(a){
+  if(!v4Ready())return;
+  var np=V4.np;np.character("rudolph");
+  np.cue(V4.turn,a==="nod"?"Yes":a==="shake"?"No":"Shy",1800);
+  clearTimeout(V4.rudT);V4.rudT=setTimeout(function(){V4.rudT=null;np.character(V4.back||"santa")},2000);
+};
+/* playback energy, every 40 ms, only from the agent's output */
+function v4Poll(){
+  clearInterval(V4.poll);
+  V4.poll=setInterval(function(){
+    if(!v4Ready()||!conv||textOnly)return;
+    var v=0;try{v=conv.getOutputVolume()||0}catch(e){}
+    var lvl=Math.min(1,Math.max(0,(v-.01)*3.2));
+    if(lvl>.04){
+      if(!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}
+      V4.quiet=0;V4.np.level(V4.turn,lvl);
+    }else{V4.quiet+=40;if(V4.heard)V4.np.level(V4.turn,0)}
+    if(V4.pending&&V4.quiet>=320)v4RunSnack();
+  },40);
+}
+function v4NewTurn(){V4.turn++;V4.heard=false}
+/* snack actions run in a speech pause; barge-in cancels them */
+function v4RunSnack(){
+  var p=V4.pending;V4.pending=null;if(!p||!v4Ready())return;
+  if(Date.now()-p.at>9000)return;
+  var who=p.item==="Gingerbread"?"santa":p.item==="Spiked eggnog"?"rusty":p.who;
+  if(who&&who!==V4.np.options().character)V4.np.character(who);
+  setTimeout(function(){
+    var ok=V4.np.action(V4.turn,p.item,function(done){if(!done)return;
+      if(p.item==="Spiked eggnog")ctx("(Rusty finished sip number "+V4.np.options().sips+" of his spiked eggnog.)")});
+    if(!ok)V4.np.character(V4.back||"santa");
+  },280);
+}
+function v4Interrupt(){V4.pending=null;if(V4.np){V4.np.interrupt();clearTimeout(V4.rudT);V4.rudT=null}}
+function v4CallStart(){
+  if(!v4Ready())return;
+  V4.gags=[];V4.turn++;V4.heard=false;
+  var o=v4Settings();o.fps=30;V4.np.setup(o);V4.back="santa";
+  v4Poll();
+}
+function v4CallEnd(){
+  clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;
+  if(!V4.np)return;
+  V4.np.end();
+  /* clear adult session state: back to the stored (never adult) audience */
+  V4.tier=v4Tier();syncAud();
+  pickRoom();
+  V4.np.setup({character:"santa",tier:V4.tier,location:V4.room,fps:15});
+  if(V4.on){V4.np.start()}
+}
+function v4Tools(){
+  return {
+    react:function(p){
+      if(!v4Ready())return "No painted cast on this call.";
+      p=p||{};var who=String(p.character||"").toLowerCase().replace(/[^a-z]/g,"");
+      who=who.indexOf("mrs")===0?"mrs":who==="rusty"||who==="santa"||who==="rudolph"?who:"";
+      var e=String(p.expression||"").trim();e=e.charAt(0).toUpperCase()+e.slice(1).toLowerCase();
+      var ms=Number(p.durationMs);if(!isFinite(ms))ms=1400;
+      if(who&&who!==V4.np.options().character)V4.speaker(who);
+      var ok=V4.np.cue(V4.turn,e,ms);
+      return ok?"ok":"Not allowed. Allowed now: "+V4.np.options().allowed.join(", ");
+    },
+    snack:function(p){
+      if(!v4Ready())return "No painted cast on this call.";
+      var item=String((p&&p.item)||"").toLowerCase();
+      item=/nog/.test(item)?"Spiked eggnog":/ginger/.test(item)?"Gingerbread":/milk/.test(item)?"Milk":/cookie/.test(item)?"Cookie":"";
+      if(!item)return "Unknown snack.";
+      if(item==="Spiked eggnog"&&V4.tier<2)return "Not available on this call.";
+      if(V4.gags.length&&V4.gags[V4.gags.length-1]===item)return "Just did that one, pick something else.";
+      V4.gags.push(item);
+      var who=String((p&&p.character)||"").toLowerCase().indexOf("rusty")>=0?"rusty":"santa";
+      V4.pending={item:item,who:who,at:Date.now()};
+      return "ok, it plays in the next pause";
+    }
+  };
+}
+function v4Context(){
+  if(!V4.on)return "";
+  var a=audOf(V4.tier),room=ROOMS[V4.room]||ROOMS[0];
+  return " "+a.brief+" ROOM: the cast is "+(ROOM_TALK[V4.room]||ROOM_TALK[0])+" ("+room+"). Only mention things that are really in this room, and stay here unless the caller asks to go somewhere else. The caller sees one painted character at a time: whoever is talking."+(V4.tier<2?" Do not use Spiked eggnog.":"");
+}
+function syncAud(){var s=$("audSel");if(s)s.value=String(V4.tier);$("audHint").textContent=V4.tier>=2?"Adults only for this call. Goes back to the kids' setting when you hang up.":"Locked once the call starts."}
+function syncV4(){
+  $("v4Off").setAttribute("aria-pressed",String(!V4.on));$("v4On").setAttribute("aria-pressed",String(V4.on));$("v4Opts").hidden=!V4.on;
+  $("roomSel").value=store.get("room","shuffle");var sn=store.get("snow","1")==="1";$("snowBtn").setAttribute("aria-pressed",String(sn));$("snowBtn").textContent=sn?"Snow on":"Snow off";
+  $("ambSl").value=store.get("amb","75");$("powSl").value=store.get("pow","74");$("lenSel").value=store.get("len","600");
+  $("audSel").disabled=status!=="idle";syncAud();
+}
+V4.tier=v4Tier();
+
 /* ---------- live call ---------- */
 var EL=window.ElevenLabsClient,conv=null,status="idle",textOnly=false;
 var micMode=store.get("mic","tap"),micLive=false;
@@ -548,7 +719,7 @@ var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
 function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
 function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
-function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s)caption(s.who,s.text)}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){caption(s.who,s.text);V4.speaker(s.who)}}
 function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
@@ -581,12 +752,17 @@ function setMic(on){micLive=on;try{if(conv&&!textOnly)conv.setMicMuted(!on)}catc
 
 var t0=0,tick=null;
 function callState(t){$("callState").textContent=t}
-function startTimer(){t0=Date.now();clearInterval(tick);tick=setInterval(function(){var x=Math.floor((Date.now()-t0)/1000);
+var LIMIT=600,warned=false;
+function startTimer(){t0=Date.now();warned=false;LIMIT=Math.min(600,Math.max(60,parseInt(store.get("len","600"),10)||600));clearInterval(tick);tick=setInterval(function(){var x=Math.floor((Date.now()-t0)/1000);
+  if(!warned&&x>=LIMIT-25){warned=true;ctx("(Time is nearly up. Wrap up now with a short, warm, in-character goodbye of one or two sentences. Do not ask a new question.)")}
+  if(x>=LIMIT&&status==="connected"){hangUp();caption("none","That's the end of the call. Tap Call back to ring Santa again.");return}
   callState("North Pole, "+Math.floor(x/60)+":"+String(x%60).padStart(2,"0"))},1000);callState("North Pole, 0:00")}
 function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
 function showOver(again){$("callover").style.display="";$("incoming").textContent=again?"Call ended":"Incoming call";$("callLbl").textContent=again?"Call back":"Answer"}
-function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+level.toUpperCase()+"."}
+function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()}
+function effLevel(){return V4.on&&V4.tier<=0?"mild":level}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
+function ctx(t){try{if(conv&&status==="connected")conv.sendContextualUpdate(t)}catch(e){}}
 
 /* phone voice, used only when the mic is blocked and the call runs as text */
 var VO={santa:{pitch:.55,rate:.92},mrs:{pitch:1.45,rate:.95},rusty:{pitch:1.9,rate:1.2}};
@@ -594,9 +770,9 @@ var sayQ=Promise.resolve();
 function sayPhone(segs){
   if(!("speechSynthesis" in window)){segs.forEach(function(s){caption(s.who,s.text)});return}
   segs.forEach(function(s){sayQ=sayQ.then(function(){return new Promise(function(res){
-    caption(s.who,s.text);var u=new SpeechSynthesisUtterance(s.text),v=VO[s.who]||VO.santa,iv=null,t0=0;
+    caption(s.who,s.text);V4.speaker(s.who);if(v4Ready()){v4NewTurn()}var u=new SpeechSynthesisUtterance(s.text),v=VO[s.who]||VO.santa,iv=null,t0=0;
     u.pitch=v.pitch;u.rate=v.rate;
-    u.onstart=function(){t0=performance.now();iv=setInterval(function(){var pos=Math.floor((performance.now()-t0)/1000*13.5*v.rate);setMouth(s.who,viseme(s.text.charAt(pos)));wiggle(s.who)},85)};
+    u.onstart=function(){t0=performance.now();iv=setInterval(function(){var pos=Math.floor((performance.now()-t0)/1000*13.5*v.rate),sh=viseme(s.text.charAt(pos));setMouth(s.who,sh);wiggle(s.who);if(v4Ready()){if(!V4.heard){V4.heard=true;V4.np.cue(V4.turn,"Listening",300)}V4.np.level(V4.turn,[0,.3,.5,.8,.5][sh])}},45)};
     function done(){clearInterval(iv);setMouth(s.who,0);res()}
     u.onend=done;u.onerror=done;setTimeout(done,s.text.length*130+6000);
     try{speechSynthesis.speak(u)}catch(e){done()}
@@ -618,17 +794,17 @@ async function startCall(){
   status="connecting";$("callover").style.display="none";micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
-    dynamicVariables:{caller_name:$("nameBox").value.trim()||"mystery caller",cheekiness:level.toUpperCase()},
+    dynamicVariables:{caller_name:$("nameBox").value.trim()||"mystery caller",cheekiness:effLevel().toUpperCase()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
-      rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a}},
-    onConnect:function(){status="connected";startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
+      rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
+    onConnect:function(){status="connected";v4CallStart();startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
       if(!textOnly){setDot("dMic","ok");$("tMic").textContent="allowed"}
       setMic(micMode==="open");sendCtx()},
-    onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();micUI();setDot("dLine","bad");
+    onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
       $("tLine").textContent="hung up";stopTimer("Call ended");showOver(true);
       if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call back to ring him again.")}},
     onError:function(msg){var w=explain(msg);if(w!=="mic")caption("none",w)},
-    onModeChange:function(m){if(m&&m.mode==="listening"){clearTimers();setTimeout(function(){if(!resp.timers.length)restAll()},150)}},
+    onModeChange:function(m){if(m&&m.mode==="speaking")v4NewTurn();if(m&&m.mode==="listening"){clearTimers();setTimeout(function(){if(!resp.timers.length)restAll()},150)}},
     onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
     onMessage:function(m){
       if(!m)return;
@@ -639,7 +815,7 @@ async function startCall(){
         if(!resp.raw||segments(m.message||"").length>=resp.segs.length)setRaw(m.message||"");
         if(resp.seg<0)showSeg(0);
       }},
-    onInterruption:function(){newResponse();restAll()},
+    onInterruption:function(){newResponse();restAll();v4Interrupt()},
     onAudioAlignmentPlayback:function(e){onAlign(e&&e.alignment)}
   };
   try{
@@ -655,7 +831,7 @@ async function startCall(){
     status="idle";conv=null;micUI();showOver(true);stopTimer("Call failed");setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
   }
 }
-async function hangUp(){var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();
+async function hangUp(){var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();v4CallEnd();
   try{if(c)await c.endSession()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
   micUI();stopTimer("Call ended");showOver(true);caption("none","Call ended. Tap Call back to ring Santa again.")}
 
@@ -688,7 +864,21 @@ $("form").addEventListener("submit",function(e){e.preventDefault();
 });
 
 /* settings */
-function syncSheet(){["mTap","mOpen"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.m===micMode))});$("agentBox").value=store.get("agent","")||DEFAULT_AGENT}
+$("v4Off").addEventListener("click",function(){setV4(false)});
+$("v4On").addEventListener("click",function(){setV4(true)});
+$("audSel").addEventListener("change",function(){
+  var t=parseInt(this.value,10);if(status!=="idle"){syncAud();return}
+  if(t>=2){if(!confirm("Is everyone on this call 18 or older and happy with adult humour?")){syncAud();return}
+    V4.tier=t}else{V4.tier=t;store.set("aud",String(t))}
+  syncAud();if(V4.np)V4.np.setup({tier:V4.tier});
+});
+ROOMS.forEach(function(r,i){var o=document.createElement("option");o.value=String(i);o.textContent=r;$("roomSel").appendChild(o)});
+$("roomSel").addEventListener("change",function(){store.set("room",this.value);if(status==="idle"){pickRoom();if(V4.np)V4.np.setup({location:V4.room})}else caption("none","The new room starts on the next call.")});
+$("snowBtn").addEventListener("click",function(){var on=store.get("snow","1")!=="1";store.set("snow",on?"1":"0");syncV4();if(V4.np)V4.np.setup({snow:on})});
+$("ambSl").addEventListener("input",function(){store.set("amb",this.value);if(V4.np)V4.np.setup({ambience:this.value/100})});
+$("powSl").addEventListener("input",function(){store.set("pow",this.value);if(V4.np)V4.np.setup({intensity:this.value/100})});
+$("lenSel").addEventListener("change",function(){store.set("len",this.value);if(status==="connected")caption("none","The new call length starts on the next call.")});
+function syncSheet(){syncV4();["mTap","mOpen"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.m===micMode))});$("agentBox").value=store.get("agent","")||DEFAULT_AGENT}
 $("gearBtn").addEventListener("click",function(){syncSheet();$("sheet").hidden=false});
 $("closeSheet").addEventListener("click",function(){$("sheet").hidden=true});
 $("sheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true});
@@ -707,7 +897,7 @@ function openKeys(on){$("typeRow").hidden=!on;$("keyBtn").setAttribute("aria-pre
 $("keyBtn").addEventListener("click",function(){openKeys($("typeRow").hidden)});
 
 caption("none","Santa is calling. Tap Answer to pick up.");
-micUI();
+micUI();syncV4();if(store.get("v4","0")==="1")setV4(true);
 if(!EL){setDot("dLine","bad");$("tLine").textContent="call system did not load"}
 })();
 </script>
