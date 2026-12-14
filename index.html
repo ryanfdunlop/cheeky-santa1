@@ -28,14 +28,41 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
 .app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
 .stage{position:relative;flex:1 1 auto;min-height:130px;background:#3b5f73;overflow:hidden}
 .stage svg{display:block;width:100%;height:100%}
-.callover{position:absolute;inset:auto 0 0 0;display:flex;justify-content:center;padding:16px;
-  background:linear-gradient(transparent,rgba(10,16,22,.75))}
+.callover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;
+  padding:16px 16px 22px;background:linear-gradient(rgba(10,16,22,.35),rgba(10,16,22,.88) 70%);text-align:center}
+.callover p{margin:0}
+.incoming{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#b9c9d6;animation:pulse 1.4s steps(2) infinite}
+.bigname{font-family:var(--font-display);font-size:38px;line-height:1.05;color:#fff}
+.from{font-size:15px;color:#d3dbe1;margin-bottom:10px!important}
+.ans{display:flex;flex-direction:column;gap:3px;width:min(260px,80%);font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6;margin-bottom:12px}
+.callbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;background:#0d151d}
+.avatar{flex:0 0 40px;height:40px;border-radius:50%;background:var(--red);border:3px solid var(--cream);color:#fff;
+  font-family:var(--font-display);font-size:22px;display:flex;align-items:center;justify-content:center}
+.callid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.callid b{font-size:17px;font-weight:800;color:#fff}
+#callState{font-size:13px;color:#9fd8ad;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.gear{flex:0 0 48px;height:48px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.gear svg{width:26px;height:26px}
+.art{position:absolute;inset:0}
+.round{width:64px;height:64px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;padding:0;color:#fff;background:rgba(255,255,255,.16)}
+.round svg{width:28px;height:28px}
+.round:active{transform:scale(.94)}
+.round.answer{width:76px;height:76px;background:#2fb457;animation:ring 1.2s ease-in-out infinite}
+.round.answer svg{width:34px;height:34px}
+@keyframes ring{0%,100%{transform:rotate(0)}10%{transform:rotate(-14deg)}20%{transform:rotate(14deg)}30%{transform:rotate(-10deg)}40%{transform:rotate(0)}}
+.round.end{background:#e0392d}
+.round.end svg{width:32px;height:32px}
+.round.key[aria-pressed=true]{background:var(--cream);color:var(--ink)}
+.rlbl{display:block;margin-top:6px;font-size:12px;color:#d3dbe1;text-align:center;white-space:nowrap}
+.callover .rlbl{color:#fff;font-size:14px}
+.dock{display:flex;justify-content:space-around;align-items:flex-start;padding:2px 0 4px}
+.dbtn{display:flex;flex-direction:column;align-items:center;width:96px}
 .callbtn{font-family:var(--font-display);font-size:26px;letter-spacing:.5px;color:#fff;background:var(--green);
   border:4px solid var(--ink);border-radius:18px;padding:14px 28px;min-height:64px;box-shadow:4px 5px 0 var(--ink);
   transform:rotate(-1.5deg)}
 .callbtn:active{transform:rotate(-1.5deg) translate(2px,3px);box-shadow:2px 2px 0 var(--ink)}
-.caption{flex:0 0 auto;background:var(--cream);color:var(--ink);padding:10px 16px 12px;min-height:92px;
-  border-top:4px solid var(--ink);border-bottom:4px solid var(--ink)}
+.caption{flex:0 0 auto;background:var(--cream);color:var(--ink);padding:10px 16px 12px;min-height:88px;
+  border-top:4px solid var(--ink)}
 .you{margin:0 0 4px;font-size:13px;color:#6b5a48;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
 .who{display:inline-block;font-family:var(--font-display);font-size:14px;letter-spacing:1px;color:#fff;
   background:var(--red);padding:1px 9px 2px;border-radius:4px;transform:rotate(-2deg);margin-right:6px}
@@ -44,30 +71,26 @@ body{background:var(--night);color:var(--cream);font-family:var(--font-body);fon
 .who[data-who="rudolph"]{background:#8a5a33}
 .who[data-who="none"]{background:#55636e}
 #capText{display:inline;font-size:18px;line-height:1.3;font-weight:800}
-.controls{flex:0 0 auto;background:var(--tray);padding:10px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.controls{flex:0 0 auto;background:#0d151d;padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px}
 .row{display:flex;gap:8px;align-items:stretch}
 label.name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6}
 input[type=text]{width:100%;min-width:0;height:48px;border:3px solid var(--ink);border-radius:10px;background:var(--cream);
   color:var(--ink);font:800 17px var(--font-body);padding:0 12px}
 input[type=text]::placeholder{color:#8b7b68;font-weight:600}
 .dialwrap{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6}
-.dial{display:flex;border:3px solid var(--ink);border-radius:10px;overflow:hidden;height:48px}
-.dial button{border:0;background:var(--cream);color:var(--ink);font:800 13px var(--font-body);padding:0 9px;min-width:54px}
-.dial button+button{border-left:3px solid var(--ink)}
 .dial button[aria-pressed=true][data-l=mild]{background:#8fd0a0}
 .dial button[aria-pressed=true][data-l=saucy]{background:var(--gold)}
 .dial button[aria-pressed=true][data-l=savage]{background:var(--red);color:#fff}
+.field{border:3px solid var(--ink)!important}
 .sq{flex:0 0 56px;height:48px;border:3px solid var(--ink);border-radius:10px;background:var(--gold);color:var(--ink);
   font:800 15px var(--font-body);display:flex;align-items:center;justify-content:center;padding:0}
 .sq.gear{background:#9fb4c4;align-self:flex-end;flex-basis:48px}
 .sq svg{width:24px;height:24px}
-.mic{width:100%;min-height:68px;border:4px solid var(--ink);border-radius:18px;background:var(--red);color:#fff;
-  font-family:var(--font-display);font-size:26px;letter-spacing:.5px;box-shadow:0 5px 0 var(--ink);
-  display:flex;align-items:center;justify-content:center;gap:10px}
-.mic svg{width:28px;height:28px;flex:0 0 auto}
-.mic:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
-.mic[data-state=listening]{background:var(--green);animation:pulse 1s steps(2) infinite}
-.mic[data-state=off]{background:#5c6b77;color:#d3dbe1;box-shadow:0 5px 0 #111;font-size:17px;font-family:var(--font-body);font-weight:800}
+.round.mic{width:76px;height:76px;background:var(--cream);color:var(--ink)}
+.round.mic svg{width:32px;height:32px}
+.round.mic[data-state=listening]{background:#2fb457;color:#fff;animation:pulse 1s steps(2) infinite}
+.round.mic[data-state=off]{background:rgba(255,255,255,.08);color:#6f7d88}
+.typerow[hidden]{display:none}
 @keyframes pulse{50%{filter:brightness(1.25)}}
 button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -115,15 +138,25 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 @keyframes nose{50%{opacity:.6}}
 @keyframes noseflash{0%{opacity:1;r:20px}50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){
-  .bulb,.snow circle,#rud-glow,.mic[data-state=listening]{animation:none}
+  .bulb,.snow circle,#rud-glow,.round.mic[data-state=listening],.round.answer,.incoming{animation:none}
 }
-@media (max-height:620px){ .caption{min-height:70px} #capText{font-size:16px} .mic{min-height:56px;font-size:22px} }
+@media (max-height:640px){ .caption{min-height:70px} #capText{font-size:16px} .round.mic,.round.answer{width:64px;height:64px} .round{width:56px;height:56px} .bigname{font-size:30px} }
 </style>
 </head>
 <body>
 <div class="outer">
 <main class="app">
+  <header class="callbar">
+    <div class="avatar" aria-hidden="true">S</div>
+    <div class="callid"><b>Santa Claus</b><span id="callState">North Pole, incoming call</span></div>
+    <button type="button" class="gear" id="gearBtn" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></svg>
+    </button>
+  </header>
   <section class="stage" aria-label="Santa's family room at the North Pole">
+    <!-- ART SLOT: the whole animation lives in #artSlot. To swap in new art, replace the svg below and
+         define window.SantaArt (see README) before the main script. -->
+    <div class="art" id="artSlot">
     <svg id="scene" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Paper cut-out Santa in front of a fireplace, with Mrs. Claus, Rusty the elf and Rudolph at the window">
       <defs>
         <pattern id="brick" width="40" height="32" patternUnits="userSpaceOnUse">
@@ -274,41 +307,57 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 
       <rect width="400" height="500" filter="url(#grain)" opacity=".5" pointer-events="none"/>
     </svg>
-    <div class="callover" id="callover"><button class="callbtn" id="callBtn" type="button">Call Santa</button></div>
+    </div>
+    <div class="callover" id="callover">
+      <p class="incoming" id="incoming">Incoming call</p>
+      <p class="bigname">Santa Claus</p>
+      <p class="from">North Pole</p>
+      <label class="ans" for="nameAns">Who's answering?
+        <input type="text" id="nameAns" maxlength="24" placeholder="Your name" enterkeyhint="done">
+      </label>
+      <button class="round answer" id="callBtn" type="button" aria-label="Answer Santa's call">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.500a1 1 0 0 1 1 1c0 1.250.2 2.450.57 3.570a1 1 0 0 1-.25 1z"/></svg>
+      </button>
+      <span class="rlbl" id="callLbl">Answer</span>
+    </div>
   </section>
 
   <div class="caption" aria-live="polite">
     <p class="you" id="youLine"></p>
-    <span class="who" id="capWho" data-who="none">NORTH POLE</span><p id="capText">The line is ringing. Tap Call Santa to pick up.</p>
+    <span class="who" id="capWho" data-who="none">NORTH POLE</span><p id="capText">Santa is calling. Tap Answer to pick up.</p>
   </div>
 
   <form class="controls" id="form" autocomplete="off">
-    <div class="row">
-      <label class="name" for="nameBox">Who's talking?
-        <input type="text" id="nameBox" maxlength="24" placeholder="Your name" enterkeyhint="done">
-      </label>
-      <div class="dialwrap"><span id="dialLbl">Cheekiness</span>
-        <div class="dial" role="group" aria-labelledby="dialLbl">
-          <button type="button" id="lvMild" data-l="mild" aria-pressed="false">Mild</button>
-          <button type="button" id="lvSaucy" data-l="saucy" aria-pressed="true">Saucy</button>
-          <button type="button" id="lvSavage" data-l="savage" aria-pressed="false">Savage</button>
-        </div>
-      </div>
-      <button type="button" class="sq gear" id="gearBtn" aria-label="Settings and line check">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></svg>
-      </button>
-    </div>
-    <div class="row">
+    <div class="row typerow" id="typeRow" hidden>
       <input type="text" id="msgBox" maxlength="300" placeholder="Type to Santa" enterkeyhint="send" aria-label="Message to Santa">
       <button type="submit" class="sq" id="sendBtn">Send</button>
     </div>
-    <button type="button" class="mic" id="micBtn" data-state="off" disabled>Checking the mic</button>
+    <div class="dock" id="dock">
+      <div class="dbtn"><button type="button" class="round key" id="keyBtn" aria-pressed="false" aria-label="Type instead">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6 10h1M9.500 10h1M13 10h1M16.500 10h1M7 14h10"/></svg></button><span class="rlbl">Keypad</span></div>
+      <div class="dbtn"><button type="button" class="round mic" id="micBtn" data-state="off" disabled aria-label="Talk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><span class="rlbl" id="micLbl">Talk</span></div>
+      <div class="dbtn"><button type="button" class="round end" id="endBtn" aria-label="Hang up">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-3.200 0-6.200.9-8.700 2.500a1 1 0 0 0-.3 1.300l1.400 2.300a1 1 0 0 0 1.200.4l2.800-1.100a1 1 0 0 0 .6-.9V11.700a14 14 0 0 1 6 0v1.800a1 1 0 0 0 .6.9l2.800 1.100a1 1 0 0 0 1.200-.4l1.400-2.300a1 1 0 0 0-.3-1.300C18.200 9.900 15.200 9 12 9z"/></svg></button><span class="rlbl">End</span></div>
+    </div>
   </form>
 </main>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheetin" role="dialog" aria-labelledby="sheetTitle">
-    <h2 id="sheetTitle">Line check</h2>
+    <h2 id="sheetTitle">Settings</h2>
+    <div><h3><label for="nameBox">Who's talking?</label></h3>
+      <input type="text" class="field" id="nameBox" maxlength="24" placeholder="Your name" enterkeyhint="done">
+    </div>
+    <div><h3 id="dialLbl">Cheekiness</h3>
+      <div class="opts dial" role="group" aria-labelledby="dialLbl">
+        <button type="button" id="lvMild" data-l="mild" aria-pressed="false">Mild</button>
+        <button type="button" id="lvSaucy" data-l="saucy" aria-pressed="true">Saucy</button>
+        <button type="button" id="lvSavage" data-l="savage" aria-pressed="false">Savage</button>
+      </div>
+      <p class="hint">You can change this in the middle of a call. Santa notices.</p>
+    </div>
+    <h3>Line check</h3>
     <ul class="diag">
       <li><span class="dot" id="dLine"></span><b>North Pole line:</b> <span id="tLine">not connected yet</span></li>
       <li><span class="dot" id="dMic"></span><b>Mic:</b> <span id="tMic">asks for permission when you call</span></li>
@@ -321,7 +370,6 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </div>
       <p class="hint">Tap to talk is best at a noisy party. Open mic feels like a real phone call.</p>
     </div>
-    <button type="button" class="wide" id="resetBtn">Hang up</button>
     <a class="wide link" id="freeLink" href="https://claude.ai/artifact/1VdA8xMo9VQfBvtzn7xaJD">Open the free phone voice version</a>
     <details class="adv"><summary>Setup</summary>
       <label for="agentBox">ElevenLabs agent ID</label>
@@ -384,34 +432,47 @@ function buildFlames(){
     glow.setAttribute("opacity",(.28+Math.random()*.22).toFixed(2));
   },reduce?900:150);
 }
-buildMouths();buildFlames();
+if($("flames")){buildMouths();buildFlames()}
 
 /* ---------- puppets ---------- */
 var CH={santa:{el:$("ch-santa"),label:"SANTA"},mrs:{el:$("ch-mrs"),label:"MRS. CLAUS"},rusty:{el:$("ch-rusty"),label:"RUSTY"}};
-Object.keys(CH).forEach(function(k){var c=CH[k];c.rig=c.el.querySelector(".rig");c.frames=c.el.querySelectorAll(".mouth > g");c.cur=0;
+var svgArt=!!$("ch-santa");
+if(svgArt)Object.keys(CH).forEach(function(k){var c=CH[k];c.rig=c.el.querySelector(".rig");c.frames=c.el.querySelectorAll(".mouth > g");c.cur=0;
   (function blink(){setTimeout(function(){c.el.classList.add("blink");setTimeout(function(){c.el.classList.remove("blink");blink()},140)},1800+Math.random()*4200)})();
 });
-function setMouth(who,i){var c=CH[who];if(!c||c.cur===i)return;c.frames[c.cur].classList.remove("on");c.frames[i].classList.add("on");c.cur=i;
+function svgMouth(who,i){var c=CH[who];if(!svgArt||!c||c.cur===i)return;c.frames[c.cur].classList.remove("on");c.frames[i].classList.add("on");c.cur=i;
   if(who==="santa"){$("santa-jaw").setAttribute("transform","translate(0,"+[0,1.5,4,7,5][i]+")")}}
 function viseme(ch){ch=(ch||" ").toLowerCase();
   if(" .,!?;:'\"-\n".indexOf(ch)>=0||"mbp".indexOf(ch)>=0)return 0;
   if(ch==="a")return 3;if("ei".indexOf(ch)>=0)return 2;if("ouw".indexOf(ch)>=0)return 4;
   if("fvszt".indexOf(ch)>=0)return 1;return (ch.charCodeAt(0)%2)?1:2}
 var jig=0;
-function wiggle(who){
-  if(reduce||!CH[who]||(++jig%3))return;
+function svgWiggle(who){
+  if(!svgArt||reduce||!CH[who]||(++jig%3))return;
   var r=(Math.random()*5-2.5).toFixed(1),y=(-Math.random()*4).toFixed(1);
   CH[who].rig.style.transform="translateY("+y+"px) rotate("+r+"deg) scale(1.03)";
   if(who==="santa")$("santa-brows").setAttribute("transform","translate(0,"+(-Math.random()*4).toFixed(1)+")");
 }
-function restAll(){Object.keys(CH).forEach(function(k){setMouth(k,0);CH[k].rig.style.transform=""});$("santa-brows").removeAttribute("transform")}
-function rudolph(act){
-  var h=$("rud-head"),g=$("rud-glow");
+function svgRest(){if(!svgArt)return;Object.keys(CH).forEach(function(k){setMouth(k,0);CH[k].rig.style.transform=""});$("santa-brows").removeAttribute("transform")}
+function svgRudolph(act){
+  var h=$("rud-head"),g=$("rud-glow");if(!h||!g)return;
   h.classList.remove("nod","shake");g.classList.remove("flash");void h.getBoundingClientRect();
   if(act==="nod")h.classList.add("nod");else if(act==="shake")h.classList.add("shake");
   g.classList.add("flash");
   setTimeout(function(){h.classList.remove("nod","shake");g.classList.remove("flash")},1500);
 }
+
+/* Swappable art. An imported animation can define window.SantaArt before this script with any of:
+   mouth(who, shape)  who is "santa", "mrs" or "rusty"; shape 0 closed, 1 small, 2 mid, 3 wide, 4 round "oo"
+   wiggle(who)        a little bounce while that character talks
+   rudolph(action)    "nod", "shake" or "blink"
+   rest()             everyone back to idle, mouths closed
+   Anything it leaves out falls back to the paper cut-out art. */
+var ART=window.SantaArt||{};
+function setMouth(w,i){try{(ART.mouth||svgMouth)(w,i)}catch(e){}}
+function wiggle(w){try{(ART.wiggle||svgWiggle)(w)}catch(e){}}
+function rudolph(a){try{(ART.rudolph||svgRudolph)(a)}catch(e){}}
+function restAll(){try{(ART.rest||svgRest)()}catch(e){}}
 
 /* ---------- caption ---------- */
 function caption(who,text){var w=$("capWho");w.dataset.who=who;
@@ -463,20 +524,23 @@ function onAlign(a){
 }
 
 function micUI(){
-  var b=$("micBtn"),icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
-  var label,state;
-  if(status==="connecting"){state="off";label="Ringing the North Pole..."}
-  else if(status!=="connected"){state="idle";label="Call Santa"}
-  else if(textOnly){state="off";label="Mic blocked. Type below."}
-  else if(micMode==="open"){state="listening";label="Open mic. Tap to mute"}
-  else if(micLive){state="listening";label="Listening. Tap when done"}
-  else{state="idle";label="Tap to talk"}
-  if(micMode==="open"&&status==="connected"&&!textOnly&&!micLive){state="idle";label="Muted. Tap to unmute"}
-  b.dataset.state=state;b.disabled=status==="connecting"||(status==="connected"&&textOnly);
-  b.innerHTML=(state==="off"?"":icon)+"<span></span>";b.lastChild.textContent=label;
+  var b=$("micBtn"),label,state;
+  if(status==="connecting"){state="off";label="Ringing"}
+  else if(status!=="connected"){state="off";label="Talk"}
+  else if(textOnly){state="off";label="Mic blocked"}
+  else if(micLive){state="listening";label=micMode==="open"?"Mute":"Tap to send"}
+  else{state="idle";label=micMode==="open"?"Unmute":"Tap to talk"}
+  b.dataset.state=state;b.disabled=status!=="connected"||textOnly;$("micLbl").textContent=label;
+  $("dock").style.display=status==="idle"?"none":"";if(status==="idle"){$("typeRow").hidden=true;$("keyBtn").setAttribute("aria-pressed","false")}
 }
 function setMic(on){micLive=on;try{if(conv&&!textOnly)conv.setMicMuted(!on)}catch(e){}micUI()}
 
+var t0=0,tick=null;
+function callState(t){$("callState").textContent=t}
+function startTimer(){t0=Date.now();clearInterval(tick);tick=setInterval(function(){var x=Math.floor((Date.now()-t0)/1000);
+  callState("North Pole, "+Math.floor(x/60)+":"+String(x%60).padStart(2,"0"))},1000);callState("North Pole, 0:00")}
+function stopTimer(t){clearInterval(tick);tick=null;callState(t)}
+function showOver(again){$("callover").style.display="";$("incoming").textContent=again?"Call ended":"Incoming call";$("callLbl").textContent=again?"Call back":"Answer"}
 function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+level.toUpperCase()+"."}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
 
@@ -499,7 +563,7 @@ function explain(err){
   var m=String((err&&(err.message||err.reason))||err||"").toLowerCase();
   if(/quota|limit|credit|minutes|payment|exceed/.test(m))return "Santa's line is out of call minutes for this month. Use the free phone voice version from the gear menu.";
   if(/permission|notallowed|denied|microphone|getusermedia/.test(m))return "mic";
-  return "The North Pole line would not connect. Check your signal and tap Call Santa again.";
+  return "The North Pole line would not connect. Check your signal and tap Call back.";
 }
 
 async function startCall(){
@@ -507,18 +571,18 @@ async function startCall(){
   var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
   if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
   if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
-  status="connecting";$("callover").style.display="none";micUI();caption("none","Ringing the North Pole...");
+  status="connecting";$("callover").style.display="none";micUI();callState("Connecting...");caption("none","Connecting to the North Pole...");
   setDot("dLine","warn");$("tLine").textContent="connecting";
   var opts={agentId:agent,connectionType:"websocket",
     dynamicVariables:{caller_name:$("nameBox").value.trim()||"mystery caller",cheekiness:level.toUpperCase()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a}},
-    onConnect:function(){status="connected";setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
+    onConnect:function(){status="connected";startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
       if(!textOnly){setDot("dMic","ok");$("tMic").textContent="allowed"}
       setMic(micMode==="open");sendCtx()},
     onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();micUI();setDot("dLine","bad");
-      $("tLine").textContent="hung up";$("callover").style.display="";
-      if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call Santa to ring again.")}},
+      $("tLine").textContent="hung up";stopTimer("Call ended");showOver(true);
+      if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call back to ring him again.")}},
     onError:function(msg){var w=explain(msg);if(w!=="mic")caption("none",w)},
     onModeChange:function(m){if(m&&m.mode==="listening"){clearTimers();setTimeout(function(){if(!resp.timers.length)restAll()},150)}},
     onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
@@ -544,12 +608,12 @@ async function startCall(){
       setDot("dVoice","warn");$("tVoice").textContent="phone voice while the mic is blocked";
       status="idle";return startCall();
     }
-    status="idle";conv=null;micUI();$("callover").style.display="";setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
+    status="idle";conv=null;micUI();showOver(true);stopTimer("Call failed");setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
   }
 }
 async function hangUp(){var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();
   try{if(c)await c.endSession()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
-  micUI();$("callover").style.display="";caption("none","Call ended. Tap Call Santa to ring again.")}
+  micUI();stopTimer("Call ended");showOver(true);caption("none","Call ended. Tap Call back to ring Santa again.")}
 
 /* ---------- controls ---------- */
 var LEVELS=["mild","saucy","savage"],level=store.get("level","saucy");if(LEVELS.indexOf(level)<0)level="saucy";
@@ -557,8 +621,12 @@ function setLevel(l){level=l;store.set("level",l);["lvMild","lvSaucy","lvSavage"
 ["lvMild","lvSaucy","lvSavage"].forEach(function(id){$(id).addEventListener("click",function(){setLevel(this.dataset.l);sendCtx()})});
 setLevel(level);
 var nameBox=$("nameBox"),nameT=null;nameBox.value=store.get("name","");
-function showName(){var n=nameBox.value.trim();$("listName").textContent="1. "+(n?n.slice(0,14):"You")}
-nameBox.addEventListener("input",function(){store.set("name",nameBox.value.trim());showName();clearTimeout(nameT);nameT=setTimeout(sendCtx,900)});showName();
+function showName(){var n=nameBox.value.trim();if($("nameAns").value!==nameBox.value)$("nameAns").value=nameBox.value;if($("listName"))$("listName").textContent="1. "+(n?n.slice(0,14):"You")}
+function nameChanged(){store.set("name",nameBox.value.trim());showName();clearTimeout(nameT);nameT=setTimeout(sendCtx,900)}
+nameBox.addEventListener("input",nameChanged);
+$("nameAns").addEventListener("input",function(){nameBox.value=this.value;nameChanged()});
+$("nameAns").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();this.blur()}});
+showName();
 
 $("callBtn").addEventListener("click",startCall);
 $("micBtn").addEventListener("click",function(){
@@ -570,7 +638,7 @@ $("micBtn").addEventListener("click",function(){
 $("form").addEventListener("submit",function(e){e.preventDefault();
   var t=$("msgBox").value.trim();if(document.activeElement===nameBox&&!t){nameBox.blur();return}
   if(!t)return;
-  if(status!=="connected"){caption("none","Tap Call Santa first, then type.");return}
+  if(status!=="connected"){caption("none","Answer the call first, then type.");return}
   $("msgBox").value="";$("youLine").textContent=(nameBox.value.trim()||"You")+": "+t;
   try{conv.sendUserMessage(t.slice(0,300))}catch(err){caption("none","That did not send. Try again.")}
 });
@@ -582,9 +650,11 @@ $("closeSheet").addEventListener("click",function(){$("sheet").hidden=true});
 $("sheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true});
 ["mTap","mOpen"].forEach(function(id){$(id).addEventListener("click",function(){micMode=this.dataset.m;store.set("mic",micMode);syncSheet();if(status==="connected")setMic(micMode==="open")})});
 $("agentBox").addEventListener("change",function(){var v=this.value.trim();store.set("agent",v===DEFAULT_AGENT?"":v)});
-$("resetBtn").addEventListener("click",function(){$("sheet").hidden=true;hangUp()});
+$("endBtn").addEventListener("click",function(){if(status!=="idle")hangUp()});
+function openKeys(on){$("typeRow").hidden=!on;$("keyBtn").setAttribute("aria-pressed",String(on));if(on&&status==="connected")setTimeout(function(){$("msgBox").focus()},50)}
+$("keyBtn").addEventListener("click",function(){openKeys($("typeRow").hidden)});
 
-caption("none","The line is ringing. Tap Call Santa to pick up.");
+caption("none","Santa is calling. Tap Answer to pick up.");
 micUI();
 if(!EL){setDot("dLine","bad");$("tLine").textContent="call system did not load"}
 })();
