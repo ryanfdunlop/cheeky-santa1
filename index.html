@@ -794,15 +794,22 @@ function restAll(){try{(ART.rest||svgRest)()}catch(e){}}
 
 /* ---------- Rudolph's nose sound: three original synth sounds, or a file the user picks (kept on this device only) ---------- */
 var actx=null,noseKind=store.get("nose","glow"),noseURL=null;
-/* Android can suspend the call's audio a second or two after the microphone opens. While a call is on, wake any suspended audio straight away. */
-var KEEP={n:0,ok:0,bad:0,seen:[]};
+/* Samsung phones (Chrome on Android) stall the call's audio for a moment after the microphone starts or stops: a context is suspended, or says running while its clock stands still. While a call is on, resume a suspended context, and restart one whose clock is frozen (suspend, then resume). Proven on a Galaxy S23 Ultra. */
+var KEEP={ok:0,bad:0,re:0,seen:[],last:[],still:[],busy:[]};
 function keepAudio(){if(status!=="connected"||!conv)return;var list=[["page",actx]];
   try{list.push(["in",conv.input&&conv.input.context])}catch(e){}try{list.push(["out",conv.output&&conv.output.context])}catch(e){}
-  list.forEach(function(x){var c=x[1];if(!c)return;
-    if(KEEP.seen.indexOf(c)<0){KEEP.seen.push(c);try{c.addEventListener("statechange",function(){dbg("ctx "+x[0]+" -> "+c.state+" focus="+document.hasFocus()+" vis="+document.visibilityState)})}catch(e){}}
-    if(c.state!=="running"&&c.state!=="closed"){KEEP.n++;try{c.resume().then(function(){KEEP.ok++;if(KEEP.ok<6||KEEP.ok%20===0)dbg("resume "+x[0]+" ok -> "+c.state+" (#"+KEEP.ok+")")},function(e){KEEP.bad++;if(KEEP.bad<6||KEEP.bad%20===0)dbg("resume "+x[0]+" FAIL "+String(e&&e.message||e).slice(0,80))})}catch(e){}}});
+  list.forEach(function(x){var c=x[1];if(!c||c.state==="closed")return;var i=KEEP.seen.indexOf(c);
+    if(i<0){i=KEEP.seen.push(c)-1;KEEP.last[i]=c.currentTime;KEEP.still[i]=0;KEEP.busy[i]=false;
+      try{c.addEventListener("statechange",function(){dbg("ctx "+x[0]+" -> "+c.state)})}catch(e){}return}
+    if(KEEP.busy[i])return;
+    if(c.state!=="running"){KEEP.still[i]=0;KEEP.last[i]=c.currentTime;
+      try{c.resume().then(function(){KEEP.ok++;if(KEEP.ok<8)dbg("resume "+x[0]+" ok -> "+c.state)},function(e){KEEP.bad++;if(KEEP.bad<8)dbg("resume "+x[0]+" FAIL "+String(e&&e.message||e).slice(0,80))})}catch(e){}return}
+    if(c.currentTime-KEEP.last[i]<0.2)KEEP.still[i]++;else KEEP.still[i]=0;KEEP.last[i]=c.currentTime;
+    if(KEEP.still[i]>=3){KEEP.still[i]=0;KEEP.busy[i]=true;KEEP.re++;dbg("clock frozen on "+x[0]+", restart #"+KEEP.re);
+      var done=function(){KEEP.busy[i]=false;KEEP.last[i]=c.currentTime;dbg("restart "+x[0]+" done -> "+c.state)};
+      try{c.suspend().then(function(){return c.resume()}).then(done,done)}catch(e){KEEP.busy[i]=false}}});
   try{var a=conv.output&&conv.output.audioElement;if(a&&a.paused&&a.srcObject){dbg("audio element paused, play()");a.play().catch(function(e){dbg("play FAIL "+String(e&&e.message||e).slice(0,80))})}}catch(e){}}
-setInterval(keepAudio,400);
+setInterval(keepAudio,500);
 function audioCtx(){if(!actx){var A=window.AudioContext||window.webkitAudioContext;if(A)actx=new A()}if(actx&&actx.state==="suspended")actx.resume();return actx}
 /* ---------- sound design (northpole/sound.js): ringtone, room sounds, Twinkle's switchboard. All made in the browser, no files.
    snd() is safe to call even if that script did not load. Volume and mute live in Settings. ---------- */
@@ -1319,7 +1326,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){if(SAFE)return;try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14z";
+var BUILD="2026-12-15a";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
