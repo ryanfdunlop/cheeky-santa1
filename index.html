@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheeky Santa live call</title>
+<meta name="claude:search" content="A live call with a cheeky paper cut-out Santa in his North Pole family room. Tap to talk or type, and Santa answers out loud in a real character voice with a flapping mouth, joined by kind Mrs. Claus, a grumpy elf called Rusty and a silent Rudolph in the window. Has a name box and a mild, saucy, savage cheekiness dial. A portrait phone page in a construction paper animation style, also known as a Santa chat or Santa video call.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one portrait screen. Paper stage on top, caption strip, then thumb controls with the biggest button at the bottom. */
+:root{
+  color-scheme: dark;
+  --night:#16222e;      /* page and control tray */
+  --tray:#22374a;
+  --cream:#f6ecd4;      /* paper strips and inputs */
+  --ink:#1c1511;
+  --red:#cf3b30;
+  --green:#2f8052;
+  --gold:#f2b632;
+  --font-display:"Chewy","Comic Sans MS","Trebuchet MS",sans-serif;
+  --font-body:"Nunito","Segoe UI",Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--cream);font-family:var(--font-body);font-weight:600;
+  -webkit-tap-highlight-color:transparent;overflow:hidden}
+.app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+.stage{position:relative;flex:1 1 auto;min-height:130px;background:#3b5f73;overflow:hidden}
+.stage svg{display:block;width:100%;height:100%}
+.callover{position:absolute;inset:auto 0 0 0;display:flex;justify-content:center;padding:16px;
+  background:linear-gradient(transparent,rgba(10,16,22,.75))}
+.callbtn{font-family:var(--font-display);font-size:26px;letter-spacing:.5px;color:#fff;background:var(--green);
+  border:4px solid var(--ink);border-radius:18px;padding:14px 28px;min-height:64px;box-shadow:4px 5px 0 var(--ink);
+  transform:rotate(-1.5deg)}
+.callbtn:active{transform:rotate(-1.5deg) translate(2px,3px);box-shadow:2px 2px 0 var(--ink)}
+.caption{flex:0 0 auto;background:var(--cream);color:var(--ink);padding:10px 16px 12px;min-height:92px;
+  border-top:4px solid var(--ink);border-bottom:4px solid var(--ink)}
+.you{margin:0 0 4px;font-size:13px;color:#6b5a48;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:17px}
+.who{display:inline-block;font-family:var(--font-display);font-size:14px;letter-spacing:1px;color:#fff;
+  background:var(--red);padding:1px 9px 2px;border-radius:4px;transform:rotate(-2deg);margin-right:6px}
+.who[data-who="mrs"]{background:#8a4fa3}
+.who[data-who="rusty"]{background:var(--green)}
+.who[data-who="rudolph"]{background:#8a5a33}
+.who[data-who="none"]{background:#55636e}
+#capText{display:inline;font-size:18px;line-height:1.3;font-weight:800}
+.controls{flex:0 0 auto;background:var(--tray);padding:10px 16px 14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:stretch}
+label.name{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6}
+input[type=text]{width:100%;min-width:0;height:48px;border:3px solid var(--ink);border-radius:10px;background:var(--cream);
+  color:var(--ink);font:800 17px var(--font-body);padding:0 12px}
+input[type=text]::placeholder{color:#8b7b68;font-weight:600}
+.dialwrap{flex:0 0 auto;display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#b9c9d6}
+.dial{display:flex;border:3px solid var(--ink);border-radius:10px;overflow:hidden;height:48px}
+.dial button{border:0;background:var(--cream);color:var(--ink);font:800 13px var(--font-body);padding:0 9px;min-width:54px}
+.dial button+button{border-left:3px solid var(--ink)}
+.dial button[aria-pressed=true][data-l=mild]{background:#8fd0a0}
+.dial button[aria-pressed=true][data-l=saucy]{background:var(--gold)}
+.dial button[aria-pressed=true][data-l=savage]{background:var(--red);color:#fff}
+.sq{flex:0 0 56px;height:48px;border:3px solid var(--ink);border-radius:10px;background:var(--gold);color:var(--ink);
+  font:800 15px var(--font-body);display:flex;align-items:center;justify-content:center;padding:0}
+.sq.gear{background:#9fb4c4;align-self:flex-end;flex-basis:48px}
+.sq svg{width:24px;height:24px}
+.mic{width:100%;min-height:68px;border:4px solid var(--ink);border-radius:18px;background:var(--red);color:#fff;
+  font-family:var(--font-display);font-size:26px;letter-spacing:.5px;box-shadow:0 5px 0 var(--ink);
+  display:flex;align-items:center;justify-content:center;gap:10px}
+.mic svg{width:28px;height:28px;flex:0 0 auto}
+.mic:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.mic[data-state=listening]{background:var(--green);animation:pulse 1s steps(2) infinite}
+.mic[data-state=off]{background:#5c6b77;color:#d3dbe1;box-shadow:0 5px 0 #111;font-size:17px;font-family:var(--font-body);font-weight:800}
+@keyframes pulse{50%{filter:brightness(1.25)}}
+button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.sheet{position:absolute;inset:0;background:rgba(8,13,18,.82);display:flex;align-items:flex-end;z-index:5}
+.sheet[hidden]{display:none}
+.sheetin{width:100%;max-width:520px;margin:0 auto;background:var(--cream);color:var(--ink);border-top:4px solid var(--ink);
+  border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:90%;overflow:auto}
+.sheetin h2{font-family:var(--font-display);font-weight:400;font-size:24px;margin:0}
+.sheetin h3{font-size:12px;letter-spacing:.8px;text-transform:uppercase;margin:0 0 6px;color:#6b5a48}
+.opts{display:flex;gap:8px}
+.opts button,.wide{flex:1 1 0;min-height:48px;border:3px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);
+  font:800 14px var(--font-body)}
+.opts button[aria-pressed=true]{background:var(--gold)}
+.wide{width:100%;flex:none}
+.wide.dark{background:var(--ink);color:var(--cream)}
+.diag{margin:0;padding:0;list-style:none;font-size:14px;line-height:1.45;display:flex;flex-direction:column;gap:4px}
+.diag b{font-weight:800}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#9a9a9a;margin-right:6px;border:2px solid var(--ink)}
+.dot.ok{background:#3fae62}.dot.bad{background:var(--red)}.dot.warn{background:var(--gold)}
+.outer{position:relative;height:100%}
+
+/* paper puppets */
+.rig{transform-box:fill-box;transform-origin:50% 100%}
+.mouth g{display:none}
+.mouth g.on{display:inline}
+.lid{display:none}
+.blink .lid{display:inline}
+.cut{stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}
+.thin{stroke:var(--ink);stroke-width:1.5;stroke-linejoin:round}
+.flame{display:none}.flame.on{display:inline}
+.bulb{animation:bulb 1.6s steps(1) infinite}
+.bulb:nth-of-type(2n){animation-delay:-.5s}.bulb:nth-of-type(3n){animation-delay:-1.1s}
+@keyframes bulb{50%{opacity:.35}}
+.snow circle{animation:snow 5s linear infinite}
+.snow circle:nth-child(2n){animation-duration:7s;animation-delay:-3s}
+.snow circle:nth-child(3n){animation-duration:6s;animation-delay:-1.5s}
+@keyframes snow{from{transform:translateY(-20px)}to{transform:translateY(120px)}}
+#rud-head{transform-box:fill-box;transform-origin:50% 90%}
+#rud-head.nod{animation:nod 1.3s steps(1)}
+#rud-head.shake{animation:shake 1.3s steps(1)}
+@keyframes nod{0%{transform:translateY(0)}15%{transform:translateY(9px) rotate(4deg)}30%{transform:translateY(-2px)}45%{transform:translateY(9px) rotate(4deg)}60%{transform:translateY(-2px)}75%{transform:translateY(9px) rotate(4deg)}90%{transform:translateY(0)}}
+@keyframes shake{0%{transform:translateX(0)}15%{transform:translateX(-8px) rotate(-7deg)}30%{transform:translateX(8px) rotate(7deg)}45%{transform:translateX(-8px) rotate(-7deg)}60%{transform:translateX(8px) rotate(7deg)}75%{transform:translateX(-8px) rotate(-7deg)}90%{transform:translateX(0)}}
+#rud-glow{opacity:.25;animation:nose 2.4s steps(2) infinite}
+#rud-glow.flash{animation:noseflash .22s steps(1) 6}
+@keyframes nose{50%{opacity:.6}}
+@keyframes noseflash{0%{opacity:1;r:20px}50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .bulb,.snow circle,#rud-glow,.mic[data-state=listening]{animation:none}
+}
+@media (max-height:620px){ .caption{min-height:70px} #capText{font-size:16px} .mic{min-height:56px;font-size:22px} }
+</style>
+</head>
+<body>
+<div class="outer">
+<main class="app">
+  <section class="stage" aria-label="Santa's family room at the North Pole">
+    <svg id="scene" viewBox="0 0 400 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Paper cut-out Santa in front of a fireplace, with Mrs. Claus, Rusty the elf and Rudolph at the window">
+      <defs>
+        <pattern id="brick" width="40" height="32" patternUnits="userSpaceOnUse">
+          <rect width="40" height="32" fill="#a9553d"/>
+          <path d="M0 0H40M0 16H40M0 0V16M20 16V32" stroke="#6e3323" stroke-width="2.5"/>
+        </pattern>
+        <pattern id="stripe" width="36" height="10" patternUnits="userSpaceOnUse">
+          <rect width="36" height="10" fill="#3b5f73"/><rect width="16" height="10" fill="#42687d"/>
+        </pattern>
+        <filter id="grain" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7"/>
+          <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 -.28"/>
+        </filter>
+        <filter id="shadow" x="-10%" y="-10%" width="125%" height="125%">
+          <feDropShadow dx="3" dy="4" stdDeviation="0" flood-color="#000" flood-opacity=".28"/>
+        </filter>
+        <clipPath id="winclip"><rect x="322" y="38" width="68" height="92"/></clipPath>
+        <clipPath id="fireclip"><path d="M106 372V236Q106 188 200 188Q294 188 294 236V372Z"/></clipPath>
+      </defs>
+
+      <!-- room -->
+      <rect width="400" height="372" fill="url(#stripe)"/>
+      <rect y="368" width="400" height="132" fill="#8a5a33"/>
+      <path d="M0 368H400M0 410H400M0 455H400M70 368V410M250 368V410M150 410V455M330 410V455M50 455V500M230 455V500" stroke="#5f3b1e" stroke-width="2.5"/>
+      <rect y="360" width="400" height="10" fill="#f6ecd4" class="thin"/>
+
+      <!-- window with Rudolph -->
+      <g filter="url(#shadow)">
+        <rect x="316" y="32" width="80" height="104" fill="#f6ecd4" class="cut"/>
+        <rect x="322" y="38" width="68" height="92" fill="#14213d"/>
+        <g clip-path="url(#winclip)">
+          <g class="snow" fill="#fff"><circle cx="330" cy="30" r="2.5"/><circle cx="345" cy="20" r="2"/><circle cx="362" cy="34" r="2.5"/><circle cx="378" cy="14" r="2"/><circle cx="386" cy="28" r="2.5"/><circle cx="352" cy="8" r="2"/></g>
+          <path d="M318 132Q340 112 360 124Q380 110 396 126V140H318Z" fill="#e9f1f5"/>
+          <g id="rud-head">
+            <path d="M343 78L336 58L328 62M336 58L338 46M369 78L376 58L384 62M376 58L374 46" stroke="#c9a66b" stroke-width="5" stroke-linecap="round" fill="none"/>
+            <path d="M338 82L330 76L336 90ZM374 82L382 76L376 90Z" fill="#7a4b27" class="thin"/>
+            <path d="M338 84Q338 70 356 70Q374 70 374 84L370 116Q356 128 342 116Z" fill="#8f5a30" class="cut"/>
+            <path d="M343 108Q356 100 369 108L367 117Q356 126 345 117Z" fill="#c79a66"/>
+            <circle cx="348" cy="90" r="5.5" fill="#fff" class="thin"/><circle cx="364" cy="90" r="5.5" fill="#fff" class="thin"/>
+            <circle cx="349" cy="91" r="2.2" fill="#1c1511"/><circle cx="363" cy="91" r="2.2" fill="#1c1511"/>
+            <circle id="rud-glow" cx="356" cy="110" r="15" fill="#ff5a4a"/>
+            <circle cx="356" cy="110" r="8" fill="#e8271c" class="thin"/>
+            <circle cx="353.500" cy="107.500" r="2.200" fill="#ffb0a8"/>
+          </g>
+        </g>
+        <path d="M356 38V130M322 84H390" stroke="#f6ecd4" stroke-width="4" opacity=".0"/>
+        <rect x="312" y="130" width="88" height="9" fill="#f6ecd4" class="cut"/>
+      </g>
+
+      <!-- fireplace -->
+      <g filter="url(#shadow)">
+        <rect x="84" y="20" width="232" height="352" fill="url(#brick)" class="cut"/>
+        <path d="M106 372V236Q106 188 200 188Q294 188 294 236V372Z" fill="#17100d" class="cut"/>
+        <g clip-path="url(#fireclip)">
+          <ellipse id="glow" cx="200" cy="372" rx="110" ry="120" fill="#ff8a1e" opacity=".35"/>
+          <g id="flames"></g>
+          <path d="M112 372L135 352L290 356L296 372Z" fill="#3a2416"/>
+          <rect x="120" y="350" width="160" height="12" rx="5" fill="#5b3a22" class="thin" transform="rotate(-3 200 356)"/>
+          <rect x="128" y="346" width="150" height="12" rx="5" fill="#6f4729" class="thin" transform="rotate(4 200 352)"/>
+        </g>
+        <rect x="70" y="150" width="260" height="20" fill="#5b3a22" class="cut"/>
+        <!-- stockings -->
+        <g class="thin"><path d="M92 170H112V200Q112 212 100 212H84Q80 200 92 198Z" fill="#cf3b30"/><rect x="90" y="168" width="24" height="9" fill="#fff"/></g>
+        <g class="thin"><path d="M288 170H308V200Q308 212 296 212H280Q276 200 288 198Z" fill="#2f8052"/><rect x="286" y="168" width="24" height="9" fill="#fff"/></g>
+        <!-- naughty list -->
+        <g transform="rotate(-3 200 95)">
+          <rect x="140" y="48" width="120" height="94" fill="#f6ecd4" class="cut"/>
+          <text x="200" y="68" text-anchor="middle" font-family="Chewy, sans-serif" font-size="14" fill="#cf3b30">NAUGHTY LIST</text>
+          <path d="M150 74H250" stroke="#1c1511" stroke-width="1.5"/>
+          <text id="listName" x="150" y="93" font-family="Chewy, sans-serif" font-size="13" fill="#1c1511">1. You</text>
+          <text x="150" y="111" font-family="Chewy, sans-serif" font-size="13" fill="#1c1511">2. Rusty</text>
+          <text x="150" y="129" font-family="Chewy, sans-serif" font-size="13" fill="#1c1511">3. Rusty again</text>
+          <circle cx="200" cy="50" r="4" fill="#cf3b30" class="thin"/>
+        </g>
+      </g>
+
+      <!-- tree -->
+      <g filter="url(#shadow)">
+        <rect x="34" y="372" width="18" height="26" fill="#5b3a22" class="thin"/>
+        <path d="M43 150L96 250H68L104 320H74L112 384H-26L12 320H-18L18 250H-10Z" fill="#1f7040" class="cut"/>
+        <path d="M43 132L48 146L62 147L51 156L55 170L43 162L31 170L35 156L24 147L38 146Z" fill="#f2b632" class="thin"/>
+        <g class="thin"><circle class="bulb" cx="40" cy="205" r="6" fill="#cf3b30"/><circle class="bulb" cx="62" cy="238" r="6" fill="#f2b632"/><circle class="bulb" cx="22" cy="268" r="6" fill="#6cc4e8"/><circle class="bulb" cx="60" cy="296" r="6" fill="#cf3b30"/><circle class="bulb" cx="88" cy="340" r="6" fill="#f2b632"/><circle class="bulb" cx="30" cy="336" r="6" fill="#e86cc0"/><circle class="bulb" cx="8" cy="360" r="6" fill="#f2b632"/><circle class="bulb" cx="64" cy="368" r="6" fill="#6cc4e8"/></g>
+      </g>
+
+      <!-- sack of presents -->
+      <g filter="url(#shadow)">
+        <g class="cut"><rect x="318" y="262" width="34" height="34" fill="#2f8052" transform="rotate(-12 335 279)"/><rect x="352" y="252" width="36" height="40" fill="#f2b632" transform="rotate(9 370 272)"/></g>
+        <path d="M331 262L339 296M352 270L388 276M372 252L366 292" stroke="#cf3b30" stroke-width="5"/>
+        <path d="M300 430Q286 340 316 292Q350 276 392 290Q420 350 404 432Z" fill="#9b6a3c" class="cut"/>
+        <path d="M318 318Q350 306 386 316" stroke="#6e4522" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <rect x="336" y="350" width="26" height="22" fill="#b98350" class="thin" transform="rotate(8 349 361)"/>
+      </g>
+
+      <!-- Mrs. Claus -->
+      <g id="ch-mrs" filter="url(#shadow)"><g class="rig">
+        <path d="M14 500Q14 420 66 420Q118 420 118 500Z" fill="#8a4fa3" class="cut"/>
+        <path d="M44 424Q66 446 88 424L84 500H48Z" fill="#fff" class="thin"/>
+        <circle cx="66" cy="352" r="15" fill="#d9dde0" class="cut"/>
+        <circle cx="66" cy="388" r="33" fill="#f3cba8" class="cut"/>
+        <path d="M33 388Q30 354 66 354Q102 354 99 388Q90 368 66 368Q42 368 33 388Z" fill="#d9dde0" class="cut"/>
+        <circle cx="46" cy="400" r="6" fill="#ee9a9a" opacity=".8"/><circle cx="86" cy="400" r="6" fill="#ee9a9a" opacity=".8"/>
+        <circle cx="54" cy="386" r="3" fill="#1c1511"/><circle cx="78" cy="386" r="3" fill="#1c1511"/>
+        <g class="lid"><rect x="48" y="380" width="12" height="9" fill="#f3cba8"/><rect x="72" y="380" width="12" height="9" fill="#f3cba8"/><path d="M49 388H59M73 388H83" stroke="#1c1511" stroke-width="2"/></g>
+        <g fill="none" stroke="#1c1511" stroke-width="2"><circle cx="54" cy="386" r="9"/><circle cx="78" cy="386" r="9"/><path d="M63 386H69"/></g>
+        <g class="mouth" data-who="mrs" data-x="66" data-y="406" data-s=".8"></g>
+      </g></g>
+
+      <!-- Santa -->
+      <g id="ch-santa" filter="url(#shadow)"><g class="rig">
+        <path d="M86 500Q86 392 200 392Q314 392 314 500Z" fill="#cf3b30" class="cut"/>
+        <rect x="186" y="398" width="28" height="102" fill="#fff" class="thin"/>
+        <circle cx="112" cy="470" r="20" fill="#2a2a2a" class="cut"/><circle cx="288" cy="470" r="20" fill="#2a2a2a" class="cut"/>
+        <!-- beard back -->
+        <path d="M140 318Q128 372 150 400Q162 420 180 414Q200 432 220 414Q238 420 250 400Q272 372 260 318Z" fill="#fff" class="cut"/>
+        <circle cx="200" cy="318" r="56" fill="#f3cba8" class="cut"/>
+        <g id="santa-jaw">
+          <path d="M146 330Q140 378 158 396Q170 412 184 404Q200 420 216 404Q230 412 242 396Q260 378 254 330Q240 352 200 352Q160 352 146 330Z" fill="#fff" class="cut"/>
+        </g>
+        <g class="mouth" data-who="santa" data-x="200" data-y="358" data-s="1.15"></g>
+        <path d="M200 334Q176 326 160 342Q176 358 200 346Q224 358 240 342Q224 326 200 334Z" fill="#fff" class="cut"/>
+        <circle cx="166" cy="326" r="9" fill="#ee8f8f" opacity=".85"/><circle cx="234" cy="326" r="9" fill="#ee8f8f" opacity=".85"/>
+        <circle cx="200" cy="328" r="10" fill="#e89a86" class="thin"/>
+        <circle cx="180" cy="304" r="11" fill="#fff" class="thin"/><circle cx="220" cy="304" r="11" fill="#fff" class="thin"/>
+        <circle id="sp1" cx="182" cy="306" r="4" fill="#1c1511"/><circle id="sp2" cx="218" cy="306" r="4" fill="#1c1511"/>
+        <g class="lid"><circle cx="180" cy="304" r="11.500" fill="#f3cba8"/><circle cx="220" cy="304" r="11.500" fill="#f3cba8"/><path d="M170 306H190M210 306H230" stroke="#1c1511" stroke-width="2.5"/></g>
+        <g id="santa-brows"><rect x="166" y="284" width="26" height="8" rx="3" fill="#fff" class="thin" transform="rotate(-8 179 288)"/><rect x="208" y="284" width="26" height="8" rx="3" fill="#fff" class="thin" transform="rotate(8 221 288)"/></g>
+        <!-- hat -->
+        <path d="M146 276Q150 214 214 214Q262 216 286 262L262 270Q250 250 236 250L254 278Z" fill="#cf3b30" class="cut"/>
+        <rect x="138" y="264" width="124" height="22" rx="10" fill="#fff" class="cut"/>
+        <circle cx="282" cy="270" r="13" fill="#fff" class="cut"/>
+      </g></g>
+
+      <!-- Rusty the elf -->
+      <g id="ch-rusty" filter="url(#shadow)"><g class="rig">
+        <path d="M296 500Q296 440 336 440Q376 440 376 500Z" fill="#2f8052" class="cut"/>
+        <path d="M316 446L336 460L356 446L352 440H320Z" fill="#cf3b30" class="thin"/>
+        <path d="M312 412L292 398L308 424ZM360 412L380 398L364 424Z" fill="#f0c19c" class="cut"/>
+        <circle cx="336" cy="414" r="27" fill="#f0c19c" class="cut"/>
+        <path d="M309 404L312 388L320 398L326 384L334 396L342 384L350 398L358 388L363 404Q336 392 309 404Z" fill="#d9702a" class="thin"/>
+        <path d="M312 398Q318 352 352 330L346 356Q360 372 361 398Q336 388 312 398Z" fill="#2f8052" class="cut"/>
+        <circle cx="353" cy="330" r="6" fill="#f2b632" class="thin"/>
+        <circle cx="326" cy="414" r="6.500" fill="#fff" class="thin"/><circle cx="346" cy="414" r="6.500" fill="#fff" class="thin"/>
+        <circle cx="327.500" cy="415" r="2.500" fill="#1c1511"/><circle cx="344.500" cy="415" r="2.500" fill="#1c1511"/>
+        <g class="lid"><circle cx="326" cy="414" r="7" fill="#f0c19c"/><circle cx="346" cy="414" r="7" fill="#f0c19c"/><path d="M320 415H332M340 415H352" stroke="#1c1511" stroke-width="2"/></g>
+        <path d="M316 402L333 409M356 402L339 409" stroke="#7a3a12" stroke-width="5" stroke-linecap="round"/>
+        <g class="mouth" data-who="rusty" data-x="336" data-y="430" data-s=".7" data-frown="1"></g>
+      </g></g>
+
+      <rect width="400" height="500" filter="url(#grain)" opacity=".5" pointer-events="none"/>
+    </svg>
+    <div class="callover" id="callover"><button class="callbtn" id="callBtn" type="button">Call Santa</button></div>
+  </section>
+
+  <div class="caption" aria-live="polite">
+    <p class="you" id="youLine"></p>
+    <span class="who" id="capWho" data-who="none">NORTH POLE</span><p id="capText">The line is ringing. Tap Call Santa to pick up.</p>
+  </div>
+
+  <form class="controls" id="form" autocomplete="off">
+    <div class="row">
+      <label class="name" for="nameBox">Who's talking?
+        <input type="text" id="nameBox" maxlength="24" placeholder="Your name" enterkeyhint="done">
+      </label>
+      <div class="dialwrap"><span id="dialLbl">Cheekiness</span>
+        <div class="dial" role="group" aria-labelledby="dialLbl">
+          <button type="button" id="lvMild" data-l="mild" aria-pressed="false">Mild</button>
+          <button type="button" id="lvSaucy" data-l="saucy" aria-pressed="true">Saucy</button>
+          <button type="button" id="lvSavage" data-l="savage" aria-pressed="false">Savage</button>
+        </div>
+      </div>
+      <button type="button" class="sq gear" id="gearBtn" aria-label="Settings and line check">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></svg>
+      </button>
+    </div>
+    <div class="row">
+      <input type="text" id="msgBox" maxlength="300" placeholder="Type to Santa" enterkeyhint="send" aria-label="Message to Santa">
+      <button type="submit" class="sq" id="sendBtn">Send</button>
+    </div>
+    <button type="button" class="mic" id="micBtn" data-state="off" disabled>Checking the mic</button>
+  </form>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheetin" role="dialog" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Line check</h2>
+    <ul class="diag">
+      <li><span class="dot" id="dLine"></span><b>North Pole line:</b> <span id="tLine">not connected yet</span></li>
+      <li><span class="dot" id="dMic"></span><b>Mic:</b> <span id="tMic">asks for permission when you call</span></li>
+      <li><span class="dot" id="dVoice"></span><b>Voices:</b> <span id="tVoice">real character voices from ElevenLabs</span></li>
+    </ul>
+    <div><h3>How you talk</h3>
+      <div class="opts" role="group" aria-label="How you talk">
+        <button type="button" id="mTap" data-m="tap" aria-pressed="true">Tap to talk</button>
+        <button type="button" id="mOpen" data-m="open" aria-pressed="false">Open mic</button>
+      </div>
+      <p class="hint">Tap to talk is best at a noisy party. Open mic feels like a real phone call.</p>
+    </div>
+    <button type="button" class="wide" id="resetBtn">Hang up</button>
+    <a class="wide link" id="freeLink" href="https://claude.ai/artifact/1VdA8xMo9VQfBvtzn7xaJD">Open the free phone voice version</a>
+    <details class="adv"><summary>Setup</summary>
+      <label for="agentBox">ElevenLabs agent ID</label>
+      <input type="text" id="agentBox" autocomplete="off" spellcheck="false">
+    </details>
+    <button type="button" class="wide dark" id="closeSheet">Done</button>
+  </div>
+</div>
+</div>
+<style>
+.hint{margin:6px 0 0;font-size:13px;opacity:.85}
+.wide.link{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800;text-align:center;padding:6px}
+.adv{font-size:14px}.adv summary{cursor:pointer;min-height:32px}
+.adv input{width:100%;font:16px var(--font-body);padding:8px;border:3px solid var(--ink);border-radius:8px;margin-top:4px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
+<script>
+(function(){
+"use strict";
+var DEFAULT_AGENT="";
+var $=function(id){return document.getElementById(id)};
+var store={get:function(k,d){try{var v=localStorage.getItem("santa."+k);return v==null?d:v}catch(e){return d}},
+           set:function(k,v){try{localStorage.setItem("santa."+k,v)}catch(e){}}};
+var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* ---------- paper art ---------- */
+function buildMouths(){
+  document.querySelectorAll(".mouth").forEach(function(g){
+    var x=g.dataset.x,y=g.dataset.y,s=g.dataset.s,fr=g.dataset.frown;
+    g.setAttribute("transform","translate("+x+","+y+") scale("+s+")");
+    var closed=fr?'<path d="M-9 3Q0 -5 9 3" fill="none" stroke="#1c1511" stroke-width="3.2" stroke-linecap="round"/>'
+                 :'<path d="M-9 -1Q0 5 9 -1" fill="none" stroke="#1c1511" stroke-width="3.2" stroke-linecap="round"/>';
+    g.innerHTML='<g class="on">'+closed+'</g>'+
+      '<g><ellipse rx="9" ry="4" fill="#3a1418" stroke="#1c1511" stroke-width="1.5"/></g>'+
+      '<g><ellipse rx="11" ry="8" fill="#3a1418" stroke="#1c1511" stroke-width="1.5"/><ellipse cy="4.500" rx="6" ry="3" fill="#d9534f"/></g>'+
+      '<g><ellipse rx="12" ry="13" fill="#3a1418" stroke="#1c1511" stroke-width="1.5"/><rect x="-7" y="-11.500" width="14" height="5" rx="1.500" fill="#fff"/><ellipse cy="8" rx="7" ry="4" fill="#d9534f"/></g>'+
+      '<g><ellipse rx="6.500" ry="8.500" fill="#3a1418" stroke="#1c1511" stroke-width="1.5"/></g>';
+  });
+}
+var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}
+function buildFlames(){
+  var host=$("flames"),html="";
+  var cols=["#d8421c","#f58a1f","#ffd23f"],scale=[1,.72,.42];
+  for(var f=0;f<3;f++){
+    html+='<g class="flame'+(f===0?" on":"")+'">';
+    for(var c=0;c<3;c++){
+      for(var i=0;i<6;i++){
+        var x=118+i*33+(rnd()*14-7),w=(46+rnd()*14)*(.85+scale[c]*.15),h=(120+rnd()*70)*scale[c],b=366;
+        var j1=rnd()*16-8,j2=rnd()*20-10;
+        var p=[[x-w/2,b],[x-w*.36,b-h*.45],[x-w*.12+j1,b-h*.74],[x+j2,b-h],[x+w*.2,b-h*.6],[x+w*.42,b-h*.33],[x+w/2,b]];
+        html+='<polygon points="'+p.map(function(q){return q[0].toFixed(1)+","+q[1].toFixed(1)}).join(" ")+'" fill="'+cols[c]+'"/>';
+      }
+    }
+    html+="</g>";
+  }
+  host.innerHTML=html;
+  var frames=host.querySelectorAll(".flame"),k=0,glow=$("glow");
+  setInterval(function(){
+    frames[k].classList.remove("on");k=(k+1+(Math.random()<.3?1:0))%3;frames[k].classList.add("on");
+    glow.setAttribute("opacity",(.28+Math.random()*.22).toFixed(2));
+  },reduce?900:150);
+}
+buildMouths();buildFlames();
+
+/* ---------- puppets ---------- */
+var CH={santa:{el:$("ch-santa"),label:"SANTA"},mrs:{el:$("ch-mrs"),label:"MRS. CLAUS"},rusty:{el:$("ch-rusty"),label:"RUSTY"}};
+Object.keys(CH).forEach(function(k){var c=CH[k];c.rig=c.el.querySelector(".rig");c.frames=c.el.querySelectorAll(".mouth > g");c.cur=0;
+  (function blink(){setTimeout(function(){c.el.classList.add("blink");setTimeout(function(){c.el.classList.remove("blink");blink()},140)},1800+Math.random()*4200)})();
+});
+function setMouth(who,i){var c=CH[who];if(!c||c.cur===i)return;c.frames[c.cur].classList.remove("on");c.frames[i].classList.add("on");c.cur=i;
+  if(who==="santa"){$("santa-jaw").setAttribute("transform","translate(0,"+[0,1.5,4,7,5][i]+")")}}
+function viseme(ch){ch=(ch||" ").toLowerCase();
+  if(" .,!?;:'\"-\n".indexOf(ch)>=0||"mbp".indexOf(ch)>=0)return 0;
+  if(ch==="a")return 3;if("ei".indexOf(ch)>=0)return 2;if("ouw".indexOf(ch)>=0)return 4;
+  if("fvszt".indexOf(ch)>=0)return 1;return (ch.charCodeAt(0)%2)?1:2}
+var jig=0;
+function wiggle(who){
+  if(reduce||!CH[who]||(++jig%3))return;
+  var r=(Math.random()*5-2.5).toFixed(1),y=(-Math.random()*4).toFixed(1);
+  CH[who].rig.style.transform="translateY("+y+"px) rotate("+r+"deg) scale(1.03)";
+  if(who==="santa")$("santa-brows").setAttribute("transform","translate(0,"+(-Math.random()*4).toFixed(1)+")");
+}
+function restAll(){Object.keys(CH).forEach(function(k){setMouth(k,0);CH[k].rig.style.transform=""});$("santa-brows").removeAttribute("transform")}
+function rudolph(act){
+  var h=$("rud-head"),g=$("rud-glow");
+  h.classList.remove("nod","shake");g.classList.remove("flash");void h.getBoundingClientRect();
+  if(act==="nod")h.classList.add("nod");else if(act==="shake")h.classList.add("shake");
+  g.classList.add("flash");
+  setTimeout(function(){h.classList.remove("nod","shake");g.classList.remove("flash")},1500);
+}
+
+/* ---------- caption ---------- */
+function caption(who,text){var w=$("capWho");w.dataset.who=who;
+  w.textContent=who==="rudolph"?"RUDOLPH":who==="none"?"NORTH POLE":CH[who].label;$("capText").textContent=text}
+function setDot(id,cls){$(id).className="dot "+cls}
+
+/* ---------- reading the agent's lines ----------
+   The agent marks other characters with voice tags: <MrsClaus>...</MrsClaus> and <Rusty>...</Rusty>.
+   Untagged text is Santa. Audio tags like [chuckles] are performed, not shown. */
+var TAGS={mrsclaus:"mrs",mrs_claus:"mrs",mrs:"mrs",rusty:"rusty",santa:"santa"};
+function segments(raw){
+  var out=[],re=/<\s*([A-Za-z_]+)\s*>([\s\S]*?)(<\s*\/\s*\1\s*>|$)/g,last=0,m;
+  function push(who,t){t=t.replace(/\[[^\]]*\]/g," ").replace(/<[^>]*>/g," ").replace(/\s*[\u2014\u2013]\s*/g,", ").replace(/\s+/g," ").trim();
+    if(!t)return;var n=t.replace(/\s/g,"").length;
+    if(out.length&&out[out.length-1].who===who){var o=out[out.length-1];o.text+=" "+t;o.n+=n}else out.push({who:who,text:t,n:n})}
+  while((m=re.exec(raw))){push("santa",raw.slice(last,m.index));push(TAGS[m[1].toLowerCase()]||"santa",m[2]);last=re.lastIndex}
+  push("santa",raw.slice(last));
+  return out;
+}
+function whoAt(segs,count){var c=0;for(var i=0;i<segs.length;i++){c+=segs[i].n;if(count<c)return i}return segs.length?segs.length-1:-1}
+
+/* ---------- live call ---------- */
+var EL=window.ElevenLabsClient,conv=null,status="idle",textOnly=false;
+var micMode=store.get("mic","tap"),micLive=false;
+var resp={raw:"",segs:[],said:0,timers:[],seg:-1};
+function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[]}
+function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.seg=-1}
+function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);if(resp.seg>=0)showSeg(resp.seg,true)}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s)caption(s.who,s.text)}
+function curWho(){var i=whoAt(resp.segs,resp.said);return i>=0?resp.segs[i].who:"santa"}
+
+function onAlign(a){
+  if(!a||!a.chars)return;
+  var chars=a.chars,st=a.char_start_times_ms||a.charStartTimesMs||[],du=a.char_durations_ms||a.charDurationsMs||[];
+  chars.forEach(function(ch,i){
+    resp.timers.push(setTimeout(function(){
+      if(!/\s/.test(ch))resp.said++;
+      var who=curWho();
+      Object.keys(CH).forEach(function(k){if(k!==who)setMouth(k,0)});
+      setMouth(who,viseme(ch));wiggle(who);
+      var si=whoAt(resp.segs,resp.said);if(si>=0)showSeg(si);
+    },st[i]||0));
+  });
+  var end=(st[chars.length-1]||0)+(du[chars.length-1]||80);
+  resp.timers.push(setTimeout(function(){setMouth(curWho(),0)},end+60));
+}
+
+function micUI(){
+  var b=$("micBtn"),icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>';
+  var label,state;
+  if(status==="connecting"){state="off";label="Ringing the North Pole..."}
+  else if(status!=="connected"){state="idle";label="Call Santa"}
+  else if(textOnly){state="off";label="Mic blocked. Type below."}
+  else if(micMode==="open"){state="listening";label="Open mic. Tap to mute"}
+  else if(micLive){state="listening";label="Listening. Tap when done"}
+  else{state="idle";label="Tap to talk"}
+  if(micMode==="open"&&status==="connected"&&!textOnly&&!micLive){state="idle";label="Muted. Tap to unmute"}
+  b.dataset.state=state;b.disabled=status==="connecting"||(status==="connected"&&textOnly);
+  b.innerHTML=(state==="off"?"":icon)+"<span></span>";b.lastChild.textContent=label;
+}
+function setMic(on){micLive=on;try{if(conv&&!textOnly)conv.setMicMuted(!on)}catch(e){}micUI()}
+
+function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+level.toUpperCase()+"."}
+function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
+
+/* phone voice, used only when the mic is blocked and the call runs as text */
+var VO={santa:{pitch:.55,rate:.92},mrs:{pitch:1.45,rate:.95},rusty:{pitch:1.9,rate:1.2}};
+var sayQ=Promise.resolve();
+function sayPhone(segs){
+  if(!("speechSynthesis" in window)){segs.forEach(function(s){caption(s.who,s.text)});return}
+  segs.forEach(function(s){sayQ=sayQ.then(function(){return new Promise(function(res){
+    caption(s.who,s.text);var u=new SpeechSynthesisUtterance(s.text),v=VO[s.who]||VO.santa,iv=null,t0=0;
+    u.pitch=v.pitch;u.rate=v.rate;
+    u.onstart=function(){t0=performance.now();iv=setInterval(function(){var pos=Math.floor((performance.now()-t0)/1000*13.5*v.rate);setMouth(s.who,viseme(s.text.charAt(pos)));wiggle(s.who)},85)};
+    function done(){clearInterval(iv);setMouth(s.who,0);res()}
+    u.onend=done;u.onerror=done;setTimeout(done,s.text.length*130+6000);
+    try{speechSynthesis.speak(u)}catch(e){done()}
+  })})});
+}
+
+function explain(err){
+  var m=String((err&&(err.message||err.reason))||err||"").toLowerCase();
+  if(/quota|limit|credit|minutes|payment|exceed/.test(m))return "Santa's line is out of call minutes for this month. Use the free phone voice version from the gear menu.";
+  if(/permission|notallowed|denied|microphone|getusermedia/.test(m))return "mic";
+  return "The North Pole line would not connect. Check your signal and tap Call Santa again.";
+}
+
+async function startCall(){
+  if(status==="connecting"||status==="connected")return;
+  var agent=(store.get("agent","")||DEFAULT_AGENT).trim();
+  if(!EL||!EL.Conversation){caption("none","The call system did not load. Check your signal and reload the page.");return}
+  if(!agent){caption("none","This page is not linked to Santa's line yet. Add the agent ID in the gear menu under Setup.");return}
+  status="connecting";$("callover").style.display="none";micUI();caption("none","Ringing the North Pole...");
+  setDot("dLine","warn");$("tLine").textContent="connecting";
+  var opts={agentId:agent,connectionType:"websocket",
+    dynamicVariables:{caller_name:$("nameBox").value.trim()||"mystery caller",cheekiness:level.toUpperCase()},
+    clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
+      rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a}},
+    onConnect:function(){status="connected";setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
+      if(!textOnly){setDot("dMic","ok");$("tMic").textContent="allowed"}
+      setMic(micMode==="open");sendCtx()},
+    onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();micUI();setDot("dLine","bad");
+      $("tLine").textContent="hung up";$("callover").style.display="";
+      if(was==="connected"){var why=d&&d.reason==="error"?explain(d.message||d):"";caption("none",why&&why!=="mic"?why:"Santa hung up. Tap Call Santa to ring again.")}},
+    onError:function(msg){var w=explain(msg);if(w!=="mic")caption("none",w)},
+    onModeChange:function(m){if(m&&m.mode==="listening"){clearTimers();setTimeout(function(){if(!resp.timers.length)restAll()},150)}},
+    onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
+    onMessage:function(m){
+      if(!m)return;
+      if(m.source==="user"){$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
+      if(m.source==="ai"){
+        if(textOnly){var s=segments(m.message||"");sayPhone(s);return}
+        if(!resp.raw||segments(m.message||"").length>=resp.segs.length)setRaw(m.message||"");
+        if(resp.seg<0)showSeg(0);
+      }},
+    onInterruption:function(){newResponse();restAll()},
+    onAudioAlignmentPlayback:function(e){onAlign(e&&e.alignment)}
+  };
+  try{
+    if(textOnly)opts.textOnly=true;
+    conv=await EL.Conversation.startSession(opts);
+  }catch(err){
+    var why=explain(err);
+    if(why==="mic"&&!textOnly){
+      textOnly=true;setDot("dMic","bad");$("tMic").textContent="blocked. To fix: Chrome menu, Settings, Site settings, Microphone, allow this site. Typing still works.";
+      setDot("dVoice","warn");$("tVoice").textContent="phone voice while the mic is blocked";
+      status="idle";return startCall();
+    }
+    status="idle";conv=null;micUI();$("callover").style.display="";setDot("dLine","bad");$("tLine").textContent="did not connect";caption("none",why);
+  }
+}
+async function hangUp(){var c=conv;conv=null;status="idle";micLive=false;clearTimers();restAll();
+  try{if(c)await c.endSession()}catch(e){}try{speechSynthesis.cancel()}catch(e){}
+  micUI();$("callover").style.display="";caption("none","Call ended. Tap Call Santa to ring again.")}
+
+/* ---------- controls ---------- */
+var LEVELS=["mild","saucy","savage"],level=store.get("level","saucy");if(LEVELS.indexOf(level)<0)level="saucy";
+function setLevel(l){level=l;store.set("level",l);["lvMild","lvSaucy","lvSavage"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.l===l))})}
+["lvMild","lvSaucy","lvSavage"].forEach(function(id){$(id).addEventListener("click",function(){setLevel(this.dataset.l);sendCtx()})});
+setLevel(level);
+var nameBox=$("nameBox"),nameT=null;nameBox.value=store.get("name","");
+function showName(){var n=nameBox.value.trim();$("listName").textContent="1. "+(n?n.slice(0,14):"You")}
+nameBox.addEventListener("input",function(){store.set("name",nameBox.value.trim());showName();clearTimeout(nameT);nameT=setTimeout(sendCtx,900)});showName();
+
+$("callBtn").addEventListener("click",startCall);
+$("micBtn").addEventListener("click",function(){
+  if(status!=="connected"){startCall();return}
+  if(textOnly)return;
+  setMic(!micLive);
+  if(micLive){try{conv.sendUserActivity()}catch(e){}caption("none",micMode==="tap"?"Listening. Say your piece, then tap to send.":"Open mic. Just talk.")}
+});
+$("form").addEventListener("submit",function(e){e.preventDefault();
+  var t=$("msgBox").value.trim();if(document.activeElement===nameBox&&!t){nameBox.blur();return}
+  if(!t)return;
+  if(status!=="connected"){caption("none","Tap Call Santa first, then type.");return}
+  $("msgBox").value="";$("youLine").textContent=(nameBox.value.trim()||"You")+": "+t;
+  try{conv.sendUserMessage(t.slice(0,300))}catch(err){caption("none","That did not send. Try again.")}
+});
+
+/* settings */
+function syncSheet(){["mTap","mOpen"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.m===micMode))});$("agentBox").value=store.get("agent","")||DEFAULT_AGENT}
+$("gearBtn").addEventListener("click",function(){syncSheet();$("sheet").hidden=false});
+$("closeSheet").addEventListener("click",function(){$("sheet").hidden=true});
+$("sheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true});
+["mTap","mOpen"].forEach(function(id){$(id).addEventListener("click",function(){micMode=this.dataset.m;store.set("mic",micMode);syncSheet();if(status==="connected")setMic(micMode==="open")})});
+$("agentBox").addEventListener("change",function(){var v=this.value.trim();store.set("agent",v===DEFAULT_AGENT?"":v)});
+$("resetBtn").addEventListener("click",function(){$("sheet").hidden=true;hangUp()});
+
+caption("none","The line is ringing. Tap Call Santa to pick up.");
+micUI();
+if(!EL){setDot("dLine","bad");$("tLine").textContent="call system did not load"}
+})();
+</script>
+</body>
+</html>
