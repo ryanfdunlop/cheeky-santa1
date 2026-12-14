@@ -29,6 +29,7 @@ class TestActivity : AppCompatActivity() {
     private var align = 0
     private var peak = 0.0
     private var lastSound = 0L
+    private var loudAt = 0L
 
     private fun say(s: String) {
         val t = if (t0 == 0L) 0.0 else (SystemClock.uptimeMillis() - t0) / 1000.0
@@ -101,10 +102,19 @@ class TestActivity : AppCompatActivity() {
             "level" -> {
                 val v = o.optDouble("level", 0.0)
                 if (v > peak) peak = v
-                val now = SystemClock.uptimeMillis()
-                if (v > 0.02 && now - lastSound > 3000) { lastSound = now; say("voice is sounding (level " + String.format("%.2f", v) + ")") }
+                if (v > 0.015) { if (SystemClock.uptimeMillis() - loudAt > 400) say("voice starts"); loudAt = SystemClock.uptimeMillis() }
             }
-            "alignment" -> { align++; if (align == 1) say("lip sync timing is arriving") }
+            "alignment" -> {
+                align++
+                if (align <= 12) {
+                    val al = o.optJSONObject("alignment")
+                    val st = al?.optJSONArray("char_start_times_ms"); val du = al?.optJSONArray("char_durations_ms")
+                    val n = st?.length() ?: 0
+                    val ms = if (n > 0) st!!.optDouble(n - 1, 0.0) + (du?.optDouble(n - 1, 0.0) ?: 0.0) else 0.0
+                    val now = SystemClock.uptimeMillis()
+                    say("lips #$align: $n letters, " + String.format("%.1f", ms / 1000) + " s of speech, voice " + (if (now - loudAt < 250) "sounding" else "silent"))
+                }
+            }
             "part" -> {}
             "user" -> say("YOU: " + o.optString("message"))
             "agent" -> say("CAST: " + o.optString("message"))

@@ -34,7 +34,8 @@
       changeOutputDevice: function () { return Promise.resolve() },
       input: fakeCtx(), output: fakeCtx(), native: true
     };
-    function finish(d) { if (s.done) return; s.done = true; s.connected = false; if (cur === s) cur = null; call(opts.onStatusChange, { status: "disconnected" }); call(opts.onDisconnect, d || { reason: "user" }) }
+    flushQ();
+    function finish(d) { if (s.done) return; flushQ(); s.done = true; s.connected = false; if (cur === s) cur = null; call(opts.onStatusChange, { status: "disconnected" }); call(opts.onDisconnect, d || { reason: "user" }) }
     s.finish = finish; s.conv = conv; cur = s;
     call(opts.onConversationCreated, conv);
     call(opts.onStatusChange, { status: "connecting" });
@@ -43,6 +44,24 @@
       var send = { agentId: opts.agentId, textOnly: !!opts.textOnly, dynamicVariables: opts.dynamicVariables || {}, mediaStream: /[?&]loud=1/.test(location.search) };
       try { N.start(JSON.stringify(send)) } catch (e) { s.done = true; cur = null; rej(e) }
     });
+  }
+
+  /* Lip sync. Over this kind of connection the letter timings for a sentence can arrive well before its sound.
+     Hold each piece until the moment its sound plays: pieces play back to back, and a piece never starts while the voice is silent. */
+  var q = [], playHead = 0, lastLoud = 0, everLoud = false, pumpT = null, diag = window.__santaDiag = [];
+  function pieceMs(a) { var st = a.char_start_times_ms || a.charStartTimesMs || [], du = a.char_durations_ms || a.charDurationsMs || [], n = st.length; return n ? (Number(st[n - 1]) || 0) + (Number(du[n - 1]) || 0) : 0 }
+  function flushQ() { q = []; playHead = 0; if (pumpT) { clearTimeout(pumpT); pumpT = null } }
+  function pump() {
+    if (pumpT) { clearTimeout(pumpT); pumpT = null }
+    var s = cur; if (!s || s.done) { q = []; return }
+    while (q.length) {
+      var now = performance.now(), it = q[0];
+      if (now < playHead) { pumpT = setTimeout(pump, Math.min(40, playHead - now)); return }
+      if (everLoud && now - lastLoud > 200 && now - it.at < 2500) { pumpT = setTimeout(pump, 25); return }
+      q.shift(); playHead = now + pieceMs(it.a);
+      if (diag.length < 400) diag.push([Math.round(it.at), Math.round(now - it.at), Math.round(pieceMs(it.a))]);
+      call(s.opts.onAudioAlignmentPlayback, { alignment: it.a }); call(s.opts.onAudioAlignment, { alignment: it.a });
+    }
   }
 
   window.__santaEvent = function (name, o) {
@@ -56,9 +75,9 @@
       case "user": call(opts.onMessage, { source: "user", role: "user", message: o.message }); break;
       case "agent": call(opts.onMessage, { source: "ai", role: "agent", message: o.message }); break;
       case "part": call(opts.onAgentChatResponsePart, { type: o.type, text: o.text }); break;
-      case "interruption": call(opts.onInterruption, {}); break;
-      case "alignment": call(opts.onAudioAlignmentPlayback, { alignment: o.alignment }); call(opts.onAudioAlignment, { alignment: o.alignment }); break;
-      case "level": s.level = Number(o.level) || 0; break;
+      case "interruption": flushQ(); call(opts.onInterruption, {}); break;
+      case "alignment": if (o.alignment && o.alignment.chars) { q.push({ a: o.alignment, at: performance.now() }); pump() } break;
+      case "level": s.level = Number(o.level) || 0; if (s.level > 0.015) { lastLoud = performance.now(); everLoud = true; if (q.length) pump() } break;
       case "tool":
         var f = opts.clientTools && opts.clientTools[o.name];
         var back = function (r, bad) { if (o.expectsResponse) { try { N.toolResult(o.id, String(r == null ? "done" : r), !!bad) } catch (e) {} } };
