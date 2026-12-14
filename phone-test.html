@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>North Pole phone line test</title>
+<style>
+:root{--green:#0f3b2a;--red:#b3212b;--cream:#fbf3df;--gold:#c9a24a}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0,#17523a,#0a2419);color:var(--cream);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:18px 16px 40px}
+h1{font:800 22px/1.2 Georgia,serif;margin:4px 0 6px;color:#fff}
+p{margin:6px 0 12px}
+.card{background:rgba(251,243,223,.07);border:1px solid rgba(201,162,74,.55);border-radius:16px;padding:14px;margin:12px 0}
+.card h2{font:800 17px/1.25 system-ui;margin:0 0 4px;color:#fff}
+.card small{display:block;opacity:.8;margin-bottom:10px}
+button{font:800 17px system-ui;border:0;border-radius:14px;padding:16px 14px;width:100%;color:#fff;background:var(--red);box-shadow:0 3px 0 #6f1219}
+button:disabled{opacity:.45}
+button.alt{background:#27634a;box-shadow:0 3px 0 #123524}
+button.gold{background:var(--gold);color:#1a1208;box-shadow:0 3px 0 #7d6327}
+.row{display:flex;gap:10px;margin-top:10px}
+.state{font-weight:700;margin-top:10px;min-height:1.4em}
+.res{display:inline-block;font:800 12px system-ui;letter-spacing:.06em;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:2px}
+.res.ok{background:#2f8f5b}.res.bad{background:#b3212b}
+#ask{display:none}
+pre{white-space:pre-wrap;word-break:break-word;font:11px/1.35 ui-monospace,monospace;background:rgba(0,0,0,.35);padding:10px;border-radius:10px;max-height:240px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>North Pole phone line test</h1>
+<p>Eight short test calls, about 15 seconds each. Turn the volume up, tap a test, allow the microphone, and just listen. Twinkle says one sentence. Then tell me if you heard all of it.</p>
+
+<div id="tests"></div>
+
+<div class="card" id="ask">
+  <h2>Did Twinkle say the whole sentence, right to "Merry Christmas, sweetie"?</h2>
+  <div class="row"><button class="alt" id="yes">Yes, all of it</button><button id="no">No, it cut out</button></div>
+</div>
+
+<div class="card">
+  <h2>When you have done the tests</h2>
+  <small>This copies a short technical report. Paste it into the chat with Claude.</small>
+  <button class="gold" id="copy">Copy report</button>
+  <div class="row"><button class="alt" id="share">Share report</button></div>
+  <pre id="out">No tests run yet.</pre>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
+<script src="northpole/diag.js?v=4"></script>
+<script>
+var AGENT="agent_2901m9rz3ctjfc188h09969zsta1";
+var LINE="<Operator>Hello, this is Twinkle at the North Pole switchboard, running a line test. I am going to count for you. One. Two. Three. Four. Five. Six. Seven. Eight. If you heard every number, the line is working. Merry Christmas, sweetie!</Operator>";
+var TESTS=[
+ {id:"H",name:"Test 8: hold the greeting, then play",note:"NEW, run this one. Same as Test 5, but Twinkle waits 3 seconds for the phone to settle before she starts, so nothing should be chopped.",type:"websocket",keep:true,hold:3000},
+ {id:"G",name:"Test 7: one microphone for the whole call",note:"NEW, run this one first. Opens the microphone once, waits 5 seconds, and the call reuses that same microphone instead of opening it again.",type:"websocket",keep:true,premic:true,onemic:true},
+ {id:"A",name:"Test 1: plain call",note:"The call on its own, nothing else on the page.",type:"websocket"},
+ {id:"B",name:"Test 2: call with room sounds",note:"The same call with a background sound playing, like the Santa page does.",type:"websocket",bed:true},
+ {id:"C",name:"Test 3: the other call type",note:"A different way of carrying the sound (WebRTC).",type:"webrtc"},
+ {id:"D",name:"Test 4: plain call, direct speaker",note:"The first call again, with the voice sent straight to the speaker.",type:"websocket",direct:true},
+ {id:"E",name:"Test 5: call with wake-up guard",note:"The plain call, but the page keeps waking the sound back up. Expect a rough start, then listen for whether it settles.",type:"websocket",keep:true},
+ {id:"F",name:"Test 6: microphone first, then call",note:"Opens the microphone, waits 6 seconds for the phone to settle, then calls with the wake-up guard. This is the one I expect to sound right.",type:"websocket",keep:true,premic:true}
+];
+var RES={},cur=null,conv=null,busy=false,endT=null,bedCtx=null,bedStop=null,wake=null,held=null,gumWas=null;
+function $(i){return document.getElementById(i)}
+TESTS.forEach(function(t){var d=document.createElement("div");d.className="card";
+  d.innerHTML='<h2>'+t.name+'<span class="res" id="r'+t.id+'" hidden></span></h2><small>'+t.note+'</small><button id="b'+t.id+'">Start '+t.name.split(":")[0].toLowerCase()+'</button><div class="state" id="s'+t.id+'"></div>';
+  $("tests").appendChild(d);$("b"+t.id).addEventListener("click",function(){run(t)})});
+function say(t,m){$("s"+t.id).textContent=m}
+function lock(on){busy=on;TESTS.forEach(function(t){$("b"+t.id).disabled=on})}
+/* a quiet fire-like noise bed on the page's own AudioContext, as the Santa page plays during calls */
+function bed(on){
+  if(!on){if(bedStop){bedStop();bedStop=null}return}
+  var A=window.AudioContext||window.webkitAudioContext;if(!bedCtx)bedCtx=new A();if(bedCtx.state==="suspended")bedCtx.resume();
+  var c=bedCtx,n=c.sampleRate*2,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0),lp=0;for(var i=0;i<n;i++){lp+=.08*((Math.random()*2-1)-lp);d[i]=lp}
+  var s=c.createBufferSource(),g=c.createGain(),lim=c.createDynamicsCompressor();s.buffer=b;s.loop=true;g.gain.value=.5;s.connect(g);g.connect(lim);lim.connect(c.destination);s.start();
+  var o=c.createOscillator(),og=c.createGain();o.frequency.value=1318;og.gain.value=.03;o.connect(og);og.connect(lim);o.start();o.stop(c.currentTime+.4);
+  bedStop=function(){try{s.stop()}catch(e){}}
+}
+async function run(t){
+  if(busy)return;lock(true);cur=t;$("ask").style.display="none";
+  NPDiag.install();NPDiag.opts.direct=!!t.direct;NPDiag.opts.keep=!!t.keep;NPDiag.opts.hold=t.hold||0;NPDiag.opts.rescue=!t.keep;NPDiag.log("==== "+t.name+" ====");
+  if(!window.ElevenLabsClient){say(t,"The call system did not load. Check your signal and reload.");lock(false);return}
+  if(t.premic){
+    try{say(t,"Opening the microphone...");held=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:{ideal:1}}});
+      if(t.onemic){var md=navigator.mediaDevices;gumWas=md.getUserMedia;md.getUserMedia=function(){NPDiag.log("mic reuse: handed the call a copy of the open microphone");return Promise.resolve(held.clone())}}
+      for(var n=t.onemic?5:6;n>0;n--){say(t,"Microphone is open. Letting the phone settle: "+n);await new Promise(function(r){setTimeout(r,1000)})}
+    }catch(e){say(t,"Microphone was refused: "+(e&&e.name));RES[t.id]={heard:"mic refused",v:"none"};mark(t,false,"failed");done();return}
+  }
+  say(t,"Connecting. This takes about 5 seconds on a phone...");
+  if(t.bed){bed(true);try{if(navigator.wakeLock)wake=await navigator.wakeLock.request("screen")}catch(e){}}
+  var heard=false;
+  try{
+    conv=await ElevenLabsClient.Conversation.startSession({agentId:AGENT,connectionType:t.type,connectionDelay:t.premic?{android:0,ios:0,default:0}:undefined,
+      dynamicVariables:{caller_name:"friend",cheekiness:"MILD.",opening:LINE},
+      onConnect:function(){say(t,"Connected. Listen...")},
+      onModeChange:function(m){if(m&&m.mode==="speaking"){heard=true;say(t,"Twinkle is talking. Listen to the end...")}
+        if(m&&m.mode==="listening"&&heard){clearTimeout(endT);endT=setTimeout(function(){finish(t)},1500)}},
+      onDisconnect:function(){if(cur===t&&busy)finish(t)},
+      onError:function(m){say(t,"Error: "+String(m).slice(0,90))}});
+    clearTimeout(endT);endT=setTimeout(function(){finish(t)},24000);
+  }catch(e){say(t,"Could not start: "+(e&&(e.message||e.name)||e));RES[t.id]={heard:"failed to start",v:NPDiag.state.verdict};mark(t,false,"failed");done()}
+}
+var finishing=false;
+async function finish(t){
+  if(finishing||cur!==t)return;finishing=true;clearTimeout(endT);
+  var s=NPDiag.state.s||{};RES[t.id]={v:NPDiag.state.verdict||"none",got:(s.got||0).toFixed(1),played:(s.played||0).toFixed(1),stalls:s.stalls||0,rescued:(s.rescued||"").trim()||"none",wakes:(s.wakes||0)+"/"+(s.kicks||0)};
+  try{if(gumWas){navigator.mediaDevices.getUserMedia=gumWas;gumWas=null}}catch(e){}
+  try{if(held){held.getTracks().forEach(function(x){x.stop()});held=null}}catch(e){}
+  var c=conv;conv=null;try{if(c)await c.endSession()}catch(e){}
+  bed(false);try{if(wake){wake.release();wake=null}}catch(e){}
+  say(t,"Test finished.");finishing=false;
+  $("ask").style.display="block";$("ask").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function mark(t,ok,txt){var r=$("r"+t.id);r.hidden=false;r.className="res "+(ok?"ok":"bad");r.textContent=txt}
+function answer(ok){var t=cur;if(!t)return;RES[t.id].heard=ok?"yes":"NO";mark(t,ok,ok?"heard it all":"cut out");$("ask").style.display="none";done()}
+function done(){cur=null;lock(false);$("out").textContent=report()}
+$("yes").addEventListener("click",function(){answer(true)});$("no").addEventListener("click",function(){answer(false)});
+function report(){
+  var L=["PHONE TEST RESULTS"];
+  TESTS.forEach(function(t){var r=RES[t.id];L.push(t.id+" "+t.name.replace(/^Test \d: /,"")+": "+(r?"heard all="+r.heard+", played "+r.played+"s of "+r.got+"s, stalls "+r.stalls+", rescue "+r.rescued+", wake-ups/restarts "+(r.wakes||"0/0")+", verdict "+r.v:"not run"))});
+  return L.join("\n")+"\n\n"+NPDiag.report();
+}
+$("copy").addEventListener("click",function(){$("out").textContent=report();NPDiag.copy(report(),$("copy"))});
+$("share").addEventListener("click",function(){var r=report();$("out").textContent=r;if(navigator.share)navigator.share({title:"North Pole phone test",text:r}).catch(function(){});else NPDiag.copy(r,$("share"))});
+</script>
+</body>
+</html>
