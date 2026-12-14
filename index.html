@@ -476,7 +476,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       <label class="slide">Volume <input type="range" id="sfxSl" min="0" max="100" value="60"></label>
       <p class="hint" id="sfxHint">Ringtone, room sounds and the switchboard. They drop back while someone is talking.</p>
     </div>
-    <div class="v4box"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
+    <div class="v4box xtra"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
       <div class="opts" role="group" aria-labelledby="v4Lbl">
         <button type="button" id="v4Off" data-v="0" aria-pressed="true">Paper art</button>
         <button type="button" id="v4On" data-v="1" aria-pressed="false">Painted V4</button>
@@ -504,7 +504,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </div>
       <div class="row"><button type="button" class="wide" id="memAdd">Add a person</button><button type="button" class="wide" id="memWipe">Forget everyone</button></div>
     </div>
-    <div><h3><label for="noseSel">Rudolph's nose sound</label></h3>
+    <div class="xtra"><h3><label for="noseSel">Rudolph's nose sound</label></h3>
       <div class="row">
         <select id="noseSel" class="field sel">
           <option value="glow">Glow (bwiiing)</option>
@@ -520,21 +520,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </label>
       <p class="hint" id="noseHint">Plays when his nose lights up.</p>
     </div>
-    <h3>Line check</h3>
-    <ul class="diag">
+    <h3 class="xtra">Line check</h3>
+    <ul class="diag xtra">
       <li><span class="dot" id="dLine"></span><b>North Pole line:</b> <span id="tLine">not connected yet</span></li>
       <li><span class="dot" id="dMic"></span><b>Mic:</b> <span id="tMic">asks for permission when you call</span></li>
       <li><span class="dot" id="dVoice"></span><b>Voices:</b> <span id="tVoice">real character voices from ElevenLabs</span></li>
     </ul>
-    <div><h3>How you talk</h3>
+    <div class="xtra"><h3>How you talk</h3>
       <div class="opts" role="group" aria-label="How you talk">
         <button type="button" id="mTap" data-m="tap" aria-pressed="true">Tap to talk</button>
         <button type="button" id="mOpen" data-m="open" aria-pressed="false">Open mic</button>
       </div>
       <p class="hint">Tap to talk is best at a noisy party. Open mic feels like a real phone call.</p>
     </div>
-    <a class="wide link" id="freeLink" href="https://claude.ai/artifact/1VdA8xMo9VQfBvtzn7xaJD">Open the free phone voice version</a>
-    <details class="adv"><summary>Setup</summary>
+    <a class="wide link xtra" id="freeLink" href="https://claude.ai/artifact/1VdA8xMo9VQfBvtzn7xaJD">Open the free phone voice version</a>
+    <details class="adv xtra"><summary>Setup</summary>
       <label for="agentBox">ElevenLabs agent ID</label>
       <input type="text" id="agentBox" autocomplete="off" spellcheck="false">
     </details>
@@ -549,6 +549,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .filebtn{display:flex;align-items:center;justify-content:center;margin-top:8px;font-weight:800;cursor:pointer}
 .filebtn[hidden]{display:none}
 .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+/* settings kept simple: the look, room, snow, nose sound and mic mode are fixed; add ?more=1 to the address to see them again */
+.xtra{display:none!important}
+body.more .xtra{display:block!important}
+body.more ul.xtra{display:block!important}
 .adv{font-size:14px}.adv summary{cursor:pointer;min-height:32px}
 .adv input{width:100%;font:16px var(--font-body);padding:8px;border:3px solid var(--ink);border-radius:8px;margin-top:4px}
 #v4Opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -864,7 +868,10 @@ function whoAt(segs,count){var c=0;for(var i=0;i<segs.length;i++){c+=segs[i].n;i
    The renderer lives in northpole/northpole.js and is only loaded when the flag is on.
    Mouths follow the agent's playback energy (never the caller's mic). Turn IDs only go up. */
 var V4={on:false,np:null,turn:0,heard:false,poll:null,quiet:0,rudT:null,back:"santa",tier:-1,room:-1,pending:null,gags:[]};
-(function(){var q=/[?&]v4=([01])/.exec(location.search);if(q)store.set("v4",q[1])})();
+(function(){var more=/[?&]more=1/.test(location.search);
+  if(more)document.body.classList.add("more");
+  else{store.set("v4","1");store.set("room","shuffle");store.set("snow","1");store.set("mic2","open")}
+  var q=/[?&]v4=([01])/.exec(location.search);if(q)store.set("v4",q[1])})();
 var ROOMS=["Fireside","Toy workshop","Mrs. Claus's bakery","Reindeer stable","Sleigh rooftop","Northern lights","North Pole mailroom","Christmas tree","Ice palace"];
 var ROOM_TALK=["by the crackling fireplace in the family room, with candles, stockings and a wreath","in the toy workshop, with toy trains, model planes and a rocking horse","in Mrs. Claus's bakery, with gingerbread cooling on racks and copper pans","in the reindeer stable, with a lantern, hay and harness bells","on a snowy rooftop next to the sleigh, looking over the village at night","outside under the northern lights beside a frozen lake","in the North Pole mailroom, with sacks of letters and a green desk lamp","beside the big Christmas tree, with presents and a rocking horse","outside the ice palace at sunset"];
 var AUD=[
@@ -1246,7 +1253,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14p";
+var BUILD="2026-12-14q";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
