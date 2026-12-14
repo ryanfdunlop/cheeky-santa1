@@ -1206,7 +1206,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14f";
+var BUILD="2026-12-14g";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
@@ -1276,9 +1276,9 @@ $("v4Off").addEventListener("click",function(){setV4(false)});
 $("v4On").addEventListener("click",function(){setV4(true)});
 $("audSel").addEventListener("change",function(){
   var t=parseInt(this.value,10);$("adultOk").hidden=true;
-  if(t>=2){V4.want=t;$("adultCode").hidden=t!==3;$("adultCode").value="";
-    $("adultQ").textContent=t===3?"Adults Only X. Everyone on this call must be 18 or older. Enter the passcode.":"Is everyone on this call 18 or older and happy with adult humour?";
-    $("adultYes").textContent=t===3?"Unlock":"Yes, all 18+";$("adultOk").hidden=false;if(t===3)setTimeout(function(){$("adultCode").focus()},50);return}
+  if(t>=2){V4.want=t;$("adultCode").hidden=false;$("adultCode").value="";
+    $("adultQ").textContent=(t===3?"Adults Only X.":"18+ After hours.")+" Everyone on this call must be 18 or older. Enter the passcode.";
+    $("adultYes").textContent="Unlock";$("adultOk").hidden=false;setTimeout(function(){$("adultCode").focus()},50);return}
   V4.tier=t;store.set("aud",String(t));syncAud();if(V4.np)V4.np.setup({tier:V4.tier});audChanged();
 });
 /* switching mid-call: the cast hears about it at once */
@@ -1287,9 +1287,8 @@ $("adultNo").addEventListener("click",function(){$("adultOk").hidden=true;syncAu
 $("adultCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();$("adultYes").click()}});
 $("adultYes").addEventListener("click",function(){var t=V4.want,b=this;if(t<2)return;
   function ok(){V4.tier=t;$("adultOk").hidden=true;syncAud();if(V4.np)V4.np.setup({tier:t});audChanged()}
-  if(t!==3){ok();return}
   b.disabled=true;checkCode($("adultCode").value).then(function(good){b.disabled=false;
-    if(!good){$("adultQ").textContent="Wrong passcode. Adults Only X stays locked. Try again or cancel.";$("adultCode").value="";return}ok()});
+    if(!good){$("adultQ").textContent="Wrong passcode. Adult content stays locked. Try again or cancel.";$("adultCode").value="";return}ok()});
 });
 /* Adults Only X passcode, kept as a salted SHA-256 hash rather than plain text */
 var CODE_HASH="a354c7344388610c5ca7497e9abcda1d4e976ec7c6842a95c745cb3a40425f55";
