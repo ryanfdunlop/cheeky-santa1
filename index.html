@@ -402,6 +402,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
         <label class="slide">Acting intensity <input type="range" id="powSl" min="10" max="100" value="74"></label>
       </div>
     </div>
+    <div class="membox"><h3>Remembered callers</h3>
+      <p class="hint" id="memNone">Nobody yet. After a call, Santa remembers what each name talked about. Kept on this phone only.</p>
+      <div id="memBox" hidden>
+        <select id="memSel" class="field sel wide" aria-label="Caller"></select>
+        <label class="slide" for="memNotes">Things the North Pole should know</label>
+        <textarea id="memNotes" maxlength="600" rows="3" placeholder="Loves hockey. Asked for a PS5 last year. Has a dog called Biscuit."></textarea>
+        <p class="hint">Last calls</p>
+        <pre id="memLast"></pre>
+        <button type="button" class="wide" id="memForget">Forget this person</button>
+      </div>
+      <div class="row"><button type="button" class="wide" id="memAdd">Add a person</button><button type="button" class="wide" id="memWipe">Forget everyone</button></div>
+    </div>
     <div><h3><label for="noseSel">Rudolph's nose sound</label></h3>
       <div class="row">
         <select id="noseSel" class="field sel">
@@ -453,6 +465,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #v4Opts[hidden]{display:none}
 #v4Opts h3{margin:6px 0 0}
 .sel.wide{width:100%;flex:none}
+.membox{display:flex;flex-direction:column;gap:8px}.membox h3{margin:6px 0 0}#memBox{display:flex;flex-direction:column;gap:8px}#memBox[hidden]{display:none}
+#memNotes{width:100%;border:3px solid var(--ink);border-radius:10px;font:600 15px var(--font-body);padding:8px;background:#fff;color:var(--ink)}
+#memLast{margin:0;white-space:pre-wrap;font:600 13px var(--font-body);max-height:120px;overflow:auto;background:#fff8;border-radius:8px;padding:6px}
 .audbox{display:flex;flex-direction:column;gap:8px}.audbox h3{margin:6px 0 0}
 .slide{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:800}
 .slide input{width:100%;accent-color:#cf3b30;height:28px}
@@ -695,6 +710,7 @@ function v4CallStart(){
   v4Poll();
 }
 function v4CallEnd(){
+  try{memSave()}catch(e){}
   clearInterval(V4.poll);V4.poll=null;V4.pending=null;clearTimeout(V4.rudT);V4.rudT=null;V4.mute=false;V4.gags=[];
   /* clear adult session state: back to the stored (never adult) audience */
   V4.tier=v4Tier();syncAud();
@@ -819,7 +835,7 @@ function opening(){
   }
 }
 function fromLine(){return from==="operator"?" WHO STARTS: the caller rang the North Pole switchboard, so Twinkle the operator answered and will put them through.":" WHO STARTS: "+FROM[from].name+" placed this call and leads it at first."}
-function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()+fromLine()}
+function ctxLine(){var n=$("nameBox").value.trim();return "The person talking now is "+(n||"someone who has not given their name")+". Cheekiness level is now "+effLevel().toUpperCase()+"."+v4Context()+fromLine()+memContext()}
 function effLevel(){return V4.tier<=0?"mild":level}
 function sendCtx(){try{if(conv&&status==="connected")conv.sendContextualUpdate(ctxLine())}catch(e){}}
 function ctx(t){try{if(conv&&status==="connected")conv.sendContextualUpdate(t)}catch(e){}}
@@ -857,7 +873,7 @@ async function startCall(){
     dynamicVariables:{caller_name:cleanName()||"mystery caller",cheekiness:effLevel().toUpperCase(),opening:opening()},
     clientTools:{rudolph:function(p){var a=String((p&&p.action)||"blink").toLowerCase();a=/shake|no/.test(a)?"shake":/nod|yes/.test(a)?"nod":"blink";
       rudolph(a);if(!micLive||textOnly)caption("rudolph",a==="nod"?"(nods, nose blinking)":a==="shake"?"(shakes his head, nose blinking)":"(nose blinks)");return "Rudolph did: "+a},react:function(p){return v4Tools().react(p)},snack:function(p){return v4Tools().snack(p)}},
-    onConnect:function(){status="connected";v4CallStart();startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
+    onConnect:function(){status="connected";memStart();v4CallStart();startTimer();if(textOnly)openKeys(true);setDot("dLine","ok");$("tLine").textContent="connected"+(textOnly?" (typing only)":"");
       if(!textOnly){setDot("dMic","ok");$("tMic").textContent="allowed"}
       setMic(micMode==="open");sendCtx()},
     onDisconnect:function(d){var was=status;status="idle";conv=null;micLive=false;clearTimers();restAll();v4CallEnd();micUI();setDot("dLine","bad");
@@ -868,9 +884,9 @@ async function startCall(){
     onAgentChatResponsePart:function(p){if(!p)return;if(p.type==="start"){newResponse()}else if(p.type==="delta"&&p.text){setRaw(resp.raw+p.text)}},
     onMessage:function(m){
       if(!m)return;
-      if(m.source==="user"){$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
+      if(m.source==="user"){memNote("you",m.message);$("youLine").textContent=($("nameBox").value.trim()||"You")+": "+m.message;if(micMode==="tap"&&micLive)setMic(false);return}
       if(m.source==="ai"){
-        fireRud(m.message);
+        memNote("cast",m.message);fireRud(m.message);
         if(textOnly){var s=segments(m.message||"");sayPhone(s);return}
         if(!resp.raw||segments(m.message||"").length>=resp.segs.length)setRaw(m.message||"");
         if(resp.seg<0)showSeg(0);
@@ -919,26 +935,85 @@ $("form").addEventListener("submit",function(e){e.preventDefault();
   var t=$("msgBox").value.trim();if(document.activeElement===nameBox&&!t){nameBox.blur();return}
   if(!t)return;
   if(status!=="connected"){caption("none","Answer the call first, then type.");return}
-  $("msgBox").value="";$("youLine").textContent=(nameBox.value.trim()||"You")+": "+t;
+  $("msgBox").value="";$("youLine").textContent=(nameBox.value.trim()||"You")+": "+t;memNote("you",t);
   try{conv.sendUserMessage(t.slice(0,300))}catch(err){caption("none","That did not send. Try again.")}
 });
+
+/* ---------- caller memory: kept only on this phone (localStorage), per caller name ----------
+   During a call the page keeps what the caller said and Santa's lines. At hang up it saves a short recap
+   under the caller's name (last 3 calls). At the next call with that name the recap and any notes go to the
+   cast as context. Lines from adult calls are never shown to kids' calls. Gear > Remembered callers edits or forgets. */
+var MEM={log:[],name:"",tier:-1};
+function people(){try{return JSON.parse(store.get("people","{}"))||{}}catch(e){return {}}}
+function savePeople(p){store.set("people",JSON.stringify(p))}
+function pkey(n){return String(n||"").trim().toLowerCase()}
+function memNote(who,text){if(status!=="connected")return;var t=String(text||"").replace(/<[^>]*>/g," ").replace(/\[[^\]]*\]/g," ").replace(/\s+/g," ").trim();if(!t)return;
+  MEM.log.push((who==="you"?"Caller":"Cast")+": "+t.slice(0,160));if(MEM.log.length>60)MEM.log.splice(0,MEM.log.length-60)}
+function memStart(){MEM.log=[];MEM.name=cleanName();MEM.tier=V4.tier}
+function memSave(){
+  var n=MEM.name||cleanName(),log=MEM.log;MEM.log=[];
+  if(!n||!log.some(function(l){return l.indexOf("Caller:")===0}))return;
+  var p=people(),k=pkey(n),e=p[k]||{name:n,notes:"",calls:[]};
+  var said=log.filter(function(l){return l.indexOf("Caller:")===0}).slice(-10);
+  var cast=log.filter(function(l){return l.indexOf("Cast:")===0}).slice(-4);
+  e.calls.push({at:new Date().toLocaleDateString("en-CA"),tier:MEM.tier,from:from,lines:said.concat(cast)});
+  e.calls=e.calls.slice(-3);e.name=n;p[k]=e;savePeople(p);syncMem();
+}
+function memContext(){
+  var n=cleanName();if(!n)return "";
+  var e=people()[pkey(n)];if(!e)return "";
+  var kid=V4.tier<2,calls=e.calls.filter(function(c){return !kid||c.tier<2});
+  var out=" MEMORY OF "+n.toUpperCase()+" FROM EARLIER CALLS (only this family's phone keeps it):";
+  if(e.notes)out+=" Notes: "+e.notes.slice(0,400)+".";
+  calls.slice(-2).forEach(function(c){out+=" Call on "+c.at+": "+c.lines.join(" | ").slice(0,600)+"."});
+  if(!e.notes&&!calls.length)return "";
+  return out+" Use this like an old friend would: bring up one detail naturally (what they asked for, a running joke, something they mentioned), never recite the list, and do not pretend to remember anything not written here.";
+}
+function syncMem(){
+  var sel=$("memSel");if(!sel)return;var p=people(),keys=Object.keys(p).sort(),cur=sel.value;
+  sel.innerHTML="";keys.forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=p[k].name;sel.appendChild(o)});
+  $("memNone").hidden=keys.length>0;$("memBox").hidden=!keys.length;
+  if(!keys.length)return;
+  if(keys.indexOf(cur)<0)cur=keys.indexOf(pkey(cleanName()))>=0?pkey(cleanName()):keys[0];
+  sel.value=cur;var e=p[cur];$("memNotes").value=e.notes||"";
+  $("memLast").textContent=e.calls.length?e.calls.map(function(c){return c.at+": "+c.lines.filter(function(l){return l.indexOf("Caller:")===0}).map(function(l){return l.slice(8)}).join(" / ")}).join("\n"):"No calls saved yet.";
+}
+$("memSel").addEventListener("change",syncMem);
+$("memNotes").addEventListener("input",function(){var p=people(),k=$("memSel").value;if(!p[k])return;p[k].notes=this.value.slice(0,600);savePeople(p)});
+$("memAdd").addEventListener("click",function(){var n=prompt("Name to remember");if(!n)return;n=n.trim().replace(/[<>\[\]{}]/g,"").slice(0,24);if(!n)return;
+  var p=people(),k=pkey(n);if(!p[k])p[k]={name:n,notes:"",calls:[]};savePeople(p);syncMem();$("memSel").value=k;syncMem();$("memNotes").focus()});
+$("memForget").addEventListener("click",function(){var p=people(),k=$("memSel").value;if(!p[k])return;if(!confirm("Forget everything about "+p[k].name+"?"))return;delete p[k];savePeople(p);syncMem()});
+$("memWipe").addEventListener("click",function(){if(!confirm("Forget every caller on this phone?"))return;store.set("people","{}");syncMem()});
 
 /* settings */
 $("v4Off").addEventListener("click",function(){setV4(false)});
 $("v4On").addEventListener("click",function(){setV4(true)});
 $("audSel").addEventListener("change",function(){
   var t=parseInt(this.value,10);if(status!=="idle"){syncAud();return}
-  if(t>=2){if(!confirm("Is everyone on this call 18 or older and happy with adult humour?")){syncAud();return}
+  if(t>=2){
+    if(!confirm("Is everyone on this call 18 or older and happy with adult humour?")){syncAud();return}
+    if(t===3){var sel=this;sel.disabled=true;
+      checkCode(prompt("Passcode for Adults Only X")||"").then(function(ok){sel.disabled=false;
+        if(!ok){syncAud();$("audHint").textContent="Wrong passcode. Adults Only X stays locked.";return}
+        V4.tier=3;syncAud();if(V4.np)V4.np.setup({tier:3})});
+      return}
     V4.tier=t}else{V4.tier=t;store.set("aud",String(t))}
   syncAud();if(V4.np)V4.np.setup({tier:V4.tier});
 });
+/* Adults Only X passcode, kept as a salted SHA-256 hash rather than plain text */
+var CODE_HASH="a354c7344388610c5ca7497e9abcda1d4e976ec7c6842a95c745cb3a40425f55";
+function checkCode(c){
+  try{return crypto.subtle.digest("SHA-256",new TextEncoder().encode("north-pole:"+String(c).trim())).then(function(b){
+    return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2)}).join("")===CODE_HASH})}
+  catch(e){return Promise.resolve(false)}
+}
 ROOMS.forEach(function(r,i){var o=document.createElement("option");o.value=String(i);o.textContent=r;$("roomSel").appendChild(o)});
 $("roomSel").addEventListener("change",function(){store.set("room",this.value);if(status==="idle"){pickRoom();if(V4.np)V4.np.setup({location:V4.room})}else caption("none","The new room starts on the next call.")});
 $("snowBtn").addEventListener("click",function(){var on=store.get("snow","1")!=="1";store.set("snow",on?"1":"0");syncV4();if(V4.np)V4.np.setup({snow:on})});
 $("ambSl").addEventListener("input",function(){store.set("amb",this.value);if(V4.np)V4.np.setup({ambience:this.value/100})});
 $("powSl").addEventListener("input",function(){store.set("pow",this.value);if(V4.np)V4.np.setup({intensity:this.value/100})});
 $("lenSel").addEventListener("change",function(){store.set("len",this.value);if(status==="connected")caption("none","The new call length starts on the next call.")});
-function syncSheet(){syncV4();["mTap","mOpen"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.m===micMode))});$("agentBox").value=store.get("agent","")||DEFAULT_AGENT}
+function syncSheet(){syncV4();syncMem();["mTap","mOpen"].forEach(function(id){$(id).setAttribute("aria-pressed",String($(id).dataset.m===micMode))});$("agentBox").value=store.get("agent","")||DEFAULT_AGENT}
 $("gearBtn").addEventListener("click",function(){syncSheet();$("sheet").hidden=false});
 $("closeSheet").addEventListener("click",function(){$("sheet").hidden=true});
 $("sheet").addEventListener("click",function(e){if(e.target===this)this.hidden=true});
