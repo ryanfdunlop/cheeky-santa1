@@ -91,13 +91,19 @@ function preloadRest(){
 
 /* ---------- Santa Studio v5 rig (switch: ?rig=1 once, ?rig=0 to turn off; needs WebGL, else the classic picture stays) ---------- */
 var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false};
+/* Speech engine (speech.js): plans every mouth shape from the words and the sound. One instance, sampled once a frame,
+   shared by the classic picture and the rig. NorthPoleSync is the door the Android app feeds the timed voice level through. */
+var ENG=window.NorthPoleSpeech?window.NorthPoleSpeech.create():null,LIPS=null,voiceFn=null,fedAt=-1e9,planned=false;
+window.NorthPoleSync={engine:ENG,version:1,
+  levels:function(t0,step,arr){if(ENG&&arr&&arr.length){ENG.levels(+t0,+step,arr);fedAt=now()}},
+  route:function(name,ms){return ENG?ENG.route(name,ms):null}};
 try{var rq=/[?&]rig=([01])/.exec(location.search);if(rq)localStorage.setItem("santa.rig",rq[1]);RIG.want=localStorage.getItem("santa.rig")==="1"}catch(e){RIG.want=/[?&]rig=1/.test(location.search)}
 function rigOn(){return RIG.want&&!!RIG.rig&&!snack&&!toast&&flyAt<-1e8&& /* toasts and the flight use the classic frames */ RIG.rig.has(S.who)&&!RIG.rig.lost()}
 function rigLoad(){
   if(!RIG.want||RIG.loading)return RIG.loading;
-  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=7.3";sc.onload=res;sc.onerror=res;document.head.appendChild(sc)})
+  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=8.0";sc.onload=res;sc.onerror=res;document.head.appendChild(sc)})
     .then(function(){return Promise.all([need("santa"),need("jolly"),loadImg("cookies"),loadImg("mrs"),loadImg("rusty"),loadImg("cast"),loadImg("rudolph")])})
-    .then(function(r){try{if(window.NorthPoleRig&&art.santa&&art.jolly)RIG.rig=window.NorthPoleRig.create({tiles:art.santa,body:art.jolly,cookies:r[2],mrs:r[3],rusty:r[4],cast:r[5],rudolph:r[6]})}catch(e){RIG.rig=null}});
+    .then(function(r){try{if(window.NorthPoleRig&&art.santa&&art.jolly)RIG.rig=window.NorthPoleRig.create({tiles:art.santa,body:art.jolly,cookies:r[2],mrs:r[3],rusty:r[4],cast:r[5],rudolph:r[6],speech:ENG})}catch(e){RIG.rig=null}});
   return RIG.loading;
 }
 
@@ -116,7 +122,7 @@ var mouthOpen=0,wMid=0,wWide=0,midShape=2,midFree=true,closing=0;
 var vis=0,visAt=-1e9,visNow=0,visSince=0,browA=0,gaze={k:0,a:0,on:false,until:0,next:0},turnK=0,turnUntil=0,turnNext=0;
 var toast=null,toastMix=null,prop=null,visMix=null;
 function visemeNow(t,talking){
-  var want=!talking?0:t-visAt<210?vis:amp>.5?3:amp>.24?2:amp>.07?1:0;
+  var want=!talking?0:planned?LIPS.classic:t-visAt<210?vis:amp>.5?3:amp>.24?2:amp>.07?1:0;
   if(want!==visNow&&t-visSince>=38){visNow=want;visSince=t}
   return visNow;
 }
@@ -526,7 +532,7 @@ function portrait(c,i,t,sway,beat){
     /* studio rig: same place and size in the room as the classic picture; the rig moves the head, breath, lips and lids itself */
     var deer=S.who==="rudolph",rr=RIG.r;
     fg.clearRect(0,0,450,800);
-    if(RIG.rig.render(fg,t,{who:S.who,mood:rr,level:RIG.level,talking:RIG.talk,room:i,ss:slowFps?1:2,
+    if(RIG.rig.render(fg,t,{who:S.who,mood:rr,level:RIG.level,talking:RIG.talk,pose:LIPS,room:i,ss:slowFps?1:2,
       nose:deer?function(g,x,y){noseLight(g,x,y,t,rr==="Shocked"||rr==="Shy"?.46:rr==="Yes"?.25:0)}:null})){
       tint(i,t);c.drawImage(figures,0,0);if(deer)noseRoom(c);return;
     }
@@ -657,7 +663,14 @@ function render(t){
   if(toast&&t-toast.start>=TOAST_AT[5]){var td=toast;toast=null;snapshot(260,t);if(td.cb)try{td.cb(true)}catch(e){}}
   var elf=S.who==="rusty",k=S.intensity;
   var r=t<until?reaction:S.personality,level=t-lastLevel<160?external:0,age=t-since;
-  amp+=(level-amp)*(1-Math.exp(-DT/(level>amp?31:74)));
+  /* the planned mouth for this frame; the page's own level is only the fallback when no words are known */
+  if(ENG){
+    if(voiceFn&&t-fedAt>400){var vv=0;try{vv=+voiceFn()||0}catch(e){}ENG.level(t,vv)}
+    LIPS=ENG.sample(t);
+    planned=turn>closed&&LIPS.who===S.who&&(LIPS.mode==="aligned"||LIPS.mode==="estimated"||LIPS.mode==="ear");
+    if(planned)level=Math.min(1,LIPS.jaw*1.12);
+  }
+  amp+=(level-amp)*(1-Math.exp(-DT/(planned?14:level>amp?31:74)));
   if(sips&&t>=until)r=sips===1?"Cheeky":sips===2?"Tipsy":"Drunk";
   if(allowed.indexOf(r)<0)r=S.personality;
   var laugh=r==="Laughing",beat=laugh&&age<1260?Math.pow(Math.sin(Math.PI*(age%420)/420),2):0;
@@ -843,24 +856,30 @@ var NP={
   onstar:null,
   /* v5 rig speech: who is speaking, the letters and the time each is heard (performance.now clock), and when the piece ends.
      With no letter times pass the words as one string and the start time: speech(who,"text",start,end). speech(null) clears. */
-  speech:function(who,chars,times,end){
-    if(!RIG.rig)return false;
-    if(!who){RIG.rig.speech("",null);return true}
-    if(typeof chars==="string")RIG.rig.speechText(who,chars,+times,+end);else RIG.rig.speech(who,chars,times,end);
+  speech:function(who,chars,times,end,est){
+    if(!ENG)return false;
+    if(!who){ENG.words("");return true}
+    ENG.words(who,chars,times,end,!!est);
     return true;
   },
+  /* the raw loudness of the cast's voice, read once a frame (the page hands in a function); the Android app feeds timed levels instead */
+  voice:function(fn){voiceFn=typeof fn==="function"?fn:null},
+  /* the speech engine itself: calibration controls and live diagnostics */
+  lips:function(){return ENG},
+  pose:function(){return LIPS},
   /* no letter times (the Android app): give the rig the words now being spoken and it follows them by ear */
-  script:function(who,text){if(!RIG.rig)return false;return RIG.rig.script(who,text)},
+  script:function(who,text){if(!ENG)return false;return ENG.script(who,text)},
   rig:function(){return RIG.rig&&RIG.want?RIG.rig.stats():null},
   glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
   interrupt:function(){
     closed=turn;until=0;reaction="";external=0;vis=0;visNow=0;visAt=-1e9;prop=null;
-    if(RIG.rig){RIG.rig.speech("",null);RIG.rig.cancel()}
+    if(ENG)ENG.interrupt();
+    if(RIG.rig)RIG.rig.cancel();
     if(toast){if(running)snapshot(220);var tc=toast.cb;toast=null;if(tc)try{tc(false)}catch(e){}}
     if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   },
   end:function(){NOSE.want=0;NOSE.flashAt=-1e9;
-    NP.interrupt();sips=0;storyUsed=[];startAt=0;flyAt=-1e9;NP.onland=null;turnK=0;if(RIG.rig)RIG.rig.reset();
+    NP.interrupt();sips=0;storyUsed=[];startAt=0;flyAt=-1e9;NP.onland=null;turnK=0;if(RIG.rig)RIG.rig.reset();if(ENG)ENG.reset();voiceFn=null;
     NP.pause();
     if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
   },

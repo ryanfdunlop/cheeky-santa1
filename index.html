@@ -1021,7 +1021,11 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.53";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){
+    /* the speech engine first (the renderer picks it up as it starts); if it fails to load the old level-driven mouths still work */
+    var go=function(){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=8.01";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)};
+    if(window.NorthPoleSpeech){go();return}
+    var sp=document.createElement("script");sp.src="northpole/speech.js?v=8.1";sp.onload=go;sp.onerror=go;document.head.appendChild(sp)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -1074,6 +1078,8 @@ V4.rudolph=function(a){
 /* playback energy, every 40 ms, only from the agent's output */
 function v4Poll(){
   clearInterval(V4.poll);
+  /* the speech engine reads the raw voice level once a picture frame */
+  if(V4.np&&V4.np.voice)V4.np.voice(function(){return conv&&!textOnly&&!V4.mute?conv.getOutputVolume()||0:0});
   V4.poll=setInterval(function(){
     if(!v4Ready()||!conv||textOnly)return;
     var v=0;try{v=conv.getOutputVolume()||0}catch(e){}
@@ -1304,7 +1310,7 @@ function onAlign(a){
   chars.forEach(function(ch,i){q.push({at:t0+(st[i]||0),ch:ch,mark:marks[i]})});
   var end=(st[chars.length-1]||0)+(du[chars.length-1]||80);
   /* v5 rig: whole words with their real times, so the lips make each word's shapes */
-  if(V4.np&&V4.np.speech&&!V4.mute&&st.length)V4.np.speech(si0>=0?resp.segs[si0].who:"santa",chars,chars.map(function(_,i){return t0+(st[i]||0)}),t0+end);
+  if(V4.np&&V4.np.speech&&!V4.mute&&st.length)V4.np.speech(si0>=0?resp.segs[si0].who:"santa",chars,chars.map(function(_,i){return t0+(st[i]||0)}),t0+end,!!(conv&&conv.native));
   q.push({at:t0+end+60,close:true});q.sort(function(a,b){return a.at-b.at});tlRun();
 }
 
@@ -1614,7 +1620,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-15-eve-17";
+var BUILD="2026-12-16-v8-1";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 

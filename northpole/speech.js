@@ -567,6 +567,7 @@ function create(opts){
     reset:function(){clearPlan();follow=null;who="";lang="";ln=0;lh=0;hasLevel=false;peak=.12;lastLoud=-1e9;st.jaw=st.wide=st.round=st.press=st.teeth=st.tongue=0;st.t=-1e9;hist.n=0;
       diag.chunks=diag.estChunks=diag.late=diag.splits=diag.words=diag.gapClamp=0},
     speaker:function(){return who},
+    pending:function(){return segs.length+(follow?1:0)},
     config:cfg,
     defaults:function(){var o={};for(var k in DEFAULTS)o[k]=DEFAULTS[k];return o},
     actor:actor,actors:function(){return actors},

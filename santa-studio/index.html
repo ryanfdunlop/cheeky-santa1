@@ -1,16 +1,16 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>North Pole Studio 7.3 • Fireside</title>
+<title>North Pole Studio 8 • Fireside</title>
 <style>
 *{box-sizing:border-box}body{background:#0b1919;color:#faf0d8;font:15px system-ui;margin:0}main{max-width:1080px;margin:auto;padding:18px 24px}header,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:18px}b{font:italic bold 29px Georgia}small,output,label{font-size:12px;color:#e6ca90;letter-spacing:.6px}section{display:grid;grid-template-columns:1.35fr 1fr;gap:26px}article{position:relative;overflow:hidden;border:1px solid #816641;border-radius:24px;background:#201d1b;min-height:470px}canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}article footer{position:absolute;bottom:0;left:0;right:0;padding:70px 23px 22px;background:linear-gradient(transparent,#081311ea);pointer-events:none}h1{margin:3px 0;font:36px Georgia}h2{font:23px Georgia;margin:0 0 12px}aside>div{padding:17px 0;border-bottom:1px solid #314540}aside>div:first-child{padding-top:3px}button,select,.upload{background:#19302e;color:#fff3d9;font:inherit;padding:10px 12px;border-radius:11px;border:1px solid #405650;cursor:pointer}button:hover,.upload:hover{border-color:#e5bf83}button.active{background:#f2d5a0;color:#172925}button:disabled{opacity:.5}#moods,#treats,.buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.buttons{grid-template-columns:1fr 1fr;text-align:center}#sliders label{display:grid;grid-template-columns:115px 1fr 48px;align-items:center;margin:8px 0;color:#e4e9dc}input{accent-color:#e9be79;min-width:0}output{text-align:right}audio{width:100%;height:36px;margin-top:10px}p{font-size:13px;color:#bbccc5;margin:10px 0 0}meter{width:85px}#live{color:#b3dac4}select{max-width:50%}#solo{position:absolute;right:16px;top:16px;background:#10221fbb}.solo section{display:block}.solo aside,.solo header{display:none}.solo article{height:95dvh;max-width:72dvh;margin:auto}.solo footer{display:none}
 @media(max-width:740px){main{padding:12px}section{display:block}article{height:57dvh;min-height:330px;margin-bottom:18px}header{margin-bottom:12px}b{font-size:24px}h1{font-size:30px}button{font-size:14px}}
 #treats{margin:10px 0}#taste{width:100%}#treats button{padding:10px 3px}article{max-height:86vh;position:sticky;top:12px}@media(max-width:740px){article{position:relative;top:0}}article #stage{object-fit:cover}textarea{width:100%;font:inherit;color:#ffefdd;background:#122727;border:1px solid #455b50;padding:9px;border-radius:10px;margin:8px 0;resize:vertical}#voices{max-width:44%}#moods button:last-child{grid-column:span 3}article{height:min(84vh,810px)}@media(max-width:740px){article{height:45dvh;min-height:260px;position:sticky;top:0;z-index:2}#moods{grid-template-columns:repeat(3,1fr)}#moods button{padding:7px 2px}}#cast,#custom{display:flex;gap:7px}#cast{margin:0 0 18px}#cast button,#custom button{flex:1;padding:10px 3px}#cast button.active{box-shadow:inset 0 -3px #c28e40}#custom{flex-wrap:wrap}#beard[hidden],[hidden]{display:none!important}article{height:auto;aspect-ratio:3/4;width:100%;max-height:84vh}#stage{object-position:50% 45%}@media(max-width:740px){#cast button{font-size:12px}#cast{gap:3px}article{height:47dvh;position:relative}#stage{object-fit:contain!important}}.solo article{height:94dvh;max-height:none}#toolRow{margin:0 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}#toolRow button,dialog button{font-size:13px;padding:7px 10px}dialog{background:#102523;color:#f5dfb4;border:1px solid #856842;border-radius:16px;width:min(94vw,600px)}dialog::backdrop{background:#020908d9}#fitCanvas{position:static;width:100%;height:auto;touch-action:none;display:block;max-width:64vh;margin:auto;cursor:crosshair}dialog .row{flex-wrap:wrap}#where{color:#92f3d9;font-size:15px;text-align:center;margin:8px}</style>
-<main><header><b>✧ Fireside</b><small>CHARACTER STUDIO　/　07.3</small></header><nav id='cast' aria-label='Characters'></nav>
+<main><header><b>✧ Fireside</b><small>CHARACTER STUDIO　/　08</small></header><nav id='cast' aria-label='Characters'></nav>
 <div id="toolRow"><button id="fit">Fit face</button><button onclick="document.getElementById('portrait').click()">Try a portrait</button><input type="file" id="portrait" accept="image/*" hidden><label><input type="checkbox" id="wire"> Show mesh</label></div>
 <dialog id="fitDialog"><div class="row"><b>Face fit</b><button onclick="this.closest('dialog').close()">Cancel</button></div>
 <p>Drag the mint points onto the features. Left and right follow your screen. Use a square, front-facing portrait. Imported pictures preview movement only.</p><div id="where">Drag a point to fit the painting</div><canvas id="fitCanvas" width="836" height="836"></canvas><div class="row"><button id="resetFit">Reset</button><button id="exportFit">Save fit</button><button onclick="document.getElementById('importFit').click()">Load fit</button><input id="importFit" type="file" accept=".json" hidden><button class="active" id="applyFit">Apply fit</button></div></dialog>
 <section><article><canvas id="stage" width="720" height="960"></canvas><button id="solo">Focus ↗</button><footer><div><small id="live">LOADING ARTWORK</small><h1 id='actorName'>Santa Claus</h1></div><output id="fps"></output></footer></article>
-<aside><div><div class="row"><h2>Expression</h2><button id="demo">▶ 30s showcase</button></div><br><div id="moods"></div><div id="deerPanel" hidden><p><button>Super nervous</button> <button>Embarrassed</button></p><label><input type="checkbox" id="oops" autocomplete="off"> After hours lines · 19+</label></div><div id="late" hidden style="margin-top:16px"><label><input type="checkbox" id="lateOn" autocomplete="off"> Rusty after hours · 19+</label><div id="lateLooks" hidden style="margin-top:10px"><button>Stoned</button> <button>Wasted</button><p>Drinks · 19+</p><div id="rounds"><button>Shot</button> <button>Rum bottle</button> <button>Eggnog</button></div></div></div></div>
+<aside><div><div class="row"><h2>Expression</h2><button id="demo">▶ 30s showcase</button></div><br><div id="moods"></div><div id="flightPanel" hidden><h2>Flight path</h2><div id="room8"></div><p><button id="editRoute">Edit route</button> <button id="routePlay">Fly · 15s</button></p><div id="routeTools" hidden>Drag a numbered stop. The first and last share the landing spot until moved.<p>Far <input type="range" min="0" max="100" id="depth8" aria-label="Depth"> Near</p><button id="restore8">Reset this route</button><p><button id="mask8">Outline foreground</button> <button id="undo8">Undo point</button> <button id="clear8">Clear outline</button></p>Tap around one object. Far passes go behind it. Near passes go in front.<p id="routeInfo">Save preset includes all nine routes.</p></div></div><div id="deerPanel" hidden><p><button>Super nervous</button> <button>Embarrassed</button></p><label><input type="checkbox" id="oops" autocomplete="off"> After hours lines · 19+</label></div><div id="late" hidden style="margin-top:16px"><label><input type="checkbox" id="lateOn" autocomplete="off"> Rusty after hours · 19+</label><div id="lateLooks" hidden style="margin-top:10px"><button>Stoned</button> <button>Wasted</button><p>Drinks · 19+</p><div id="rounds"><button>Shot</button> <button>Rum bottle</button> <button>Eggnog</button></div></div></div></div>
 <div><div class="row"><h2>In character</h2><button id="example">Example line</button></div>
 <textarea id="line" aria-label="Dialogue" rows="3" maxlength="450"></textarea>
 <div class="row"><select id="voices" aria-label="Local English voice"></select><button id="say">Speak in character</button></div>
@@ -19,13 +19,13 @@
 <div class="buttons"><button id="upload">Load recording</button><button id="mic">Use microphone</button></div>
 <input id="file" type="file" accept="audio/*" hidden><audio id="player" controls hidden></audio>
 <p id="note" role="status">Move your pointer over Santa to guide his gaze. Audio stays on this device.</p></div>
-<div><div class="row"><h2>Movement</h2><select id="room" aria-label="Room"></select></div><div id="sliders"></div></div>
+<div><div class="row" id="home8"><h2>Movement</h2><select id="room" aria-label="Room"></select></div><div id="sliders"></div></div>
 <div class="row"><button id="reset">Reset</button><button id="save">Save preset</button><button id="load">Open preset</button><input id="preset" type="file" accept=".json" hidden></div>
 <p id="info"></p></aside></section></main>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(x,y,t)=>x+(y-x)*t;
-const profile={name:'Santa',files:['santa','jolly','places','cookies','mrs','rusty','cast','rudolph'],anchor:[512,221],eyes:[[177,175],[273,169]],mouth:[235,288],poses:{Listening:0,Thinking:0,Cheeky:2,Laughing:5,Surprised:6,Concerned:7,Grumpy:8,Angry:8,Talking:0,Sleepy:0,Wink:2,Curious:0,Delighted:2}};
+const profile={name:'Santa',files:['santa','jolly','places','cookies','mrs','rusty','cast','rudolph','rudolph-fly'],anchor:[512,221],eyes:[[177,175],[273,169]],mouth:[235,288],poses:{Listening:0,Thinking:0,Cheeky:2,Laughing:5,Surprised:6,Concerned:7,Grumpy:8,Angry:8,Talking:0,Sleepy:0,Wink:2,Curious:0,Delighted:2}};
 const rooms=['Fireside','Toy workshop','Kitchen','Stable','Rooftop','Frozen lake','Mailroom','Big tree','Ice palace'];
 rooms.forEach((name,i)=>$('room').add(new Option(name,i)));
 const controls={pace:['Speech speed',88,125],transition:['Transition',620,1200],flex:['Facial flex',62],breath:['Breathing',65],eyes:['Eye contact',85],blink:['Blink rate',55],motion:['Head motion',60],beard:['Beard swing',55],gain:['Voice gain',100,200],delay:['Mouth delay',0,300]};
@@ -35,9 +35,9 @@ for(const [k,[label,value,max=100]] of Object.entries(controls)){
  $('sliders').append(el);let input=el.querySelector('input');input.id=k;if(k==='pace')input.min=65;if(k==='transition')input.min=240;
  input.oninput=()=>{cfg[k]=+input.value;el.lastChild.textContent=input.value+((k==='delay'||k==='transition')?' ms':'%')};input.oninput();
 }
-function preset(p){for(const [k,[,v]] of Object.entries(controls)){$(k).value=Number.isFinite(p[k])?p[k]:v;$(k).oninput()}$('room').selectedIndex=clamp(p.room|0,0,8)}
+function preset(p){loadMasks(p.masks);if(validPaths(p.paths))paths=p.paths;for(const [k,[,v]] of Object.entries(controls)){$(k).value=Number.isFinite(p[k])?p[k]:v;$(k).oninput()}$('room').selectedIndex=clamp(p.room|0,0,8)}
 $('reset').onclick=()=>preset({});
-$('save').onclick=()=>{let a=document.createElement('a');a.download='Santa-preset.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({...cfg,room:+$('room').value})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('save').onclick=()=>{let a=document.createElement('a');a.download='Santa-preset.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({...cfg,paths,masks,room:+$('room').value})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('load').onclick=()=>$('preset').click();
 $('preset').onchange=async e=>{try{preset(JSON.parse(await e.target.files[0].text()))}catch{$('note').textContent='Choose a valid preset.'}e.target.value=''};
 $('solo').onclick=()=>{$('solo').textContent=document.body.classList.toggle('solo')?'Exit ↙':'Focus ↗'};
@@ -253,6 +253,8 @@ $('oops').onchange=()=>{if(who!==3)return;endLine();deerLines();$('line').value=
 for(const b of $('deerPanel').querySelectorAll('button'))b.onclick=()=>{if(who===3){stopDemo();pose(b.textContent)}};
 function switchRole(index){
  if(!castReady)return;
+ editRoute(false);$('flightPanel').hidden=index!==3;
+ if(index===3)$('room8').append($('room'));else $('home8').append($('room'));
  flight=glowAt=-1e5;$('oops').checked=false;$('deerPanel').hidden=index!==3;
  for(const k of mishaps)delete dialogue[k];
  resetLate();$("late").hidden=index!==2;
@@ -264,7 +266,7 @@ function switchRole(index){
  $('adult').checked=false;$('adult').onchange();
  $('custom').replaceChildren();$('actionLabel').textContent=who===4?'Connect a line':'Character actions';
  labels[index].forEach((name,i)=>{const btn=document.createElement('button');btn.textContent=name;
- btn.onclick=()=>{if(name==='Light up'){lightNose();return}if(name==='Fly around'){flight=performance.now();return}gesture=name;gestureStart=performance.now();if(who===4){callLine=i;$('live').textContent='RINGING • '+name.toUpperCase()}};
+ btn.onclick=()=>{if(name==='Light up'){lightNose();return}if(name==='Fly around'){takeoff();return}gesture=name;gestureStart=performance.now();if(who===4){callLine=i;$('live').textContent='RINGING • '+name.toUpperCase()}};
  $('custom').append(btn)});
  Object.keys(dialogue).forEach((key,i)=>dialogue[key][0]=who?lines[who][i]:santaDialogue[key][0]);
  if(who===3)deerLines();
@@ -628,6 +630,98 @@ function rustyDrink(c,ms){
  }else glass(c,shot,a,mix(.82,shot?0:.38,ramp(t,1.28,2.18)),t);
  c.translate(wx,wy);c.rotate(-.09);c.shadowBlur=5;c.shadowColor='#13080288';c.drawImage(hand,-70,-187);c.restore()
 }
+const masks=Array.from({length:9},()=>[]);
+let tracing=false;
+function loadMasks(a){if(Array.isArray(a)&&a.length===9&&a.every(m=>Array.isArray(m)&&m.length<=100&&m.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))a.forEach((m,i)=>masks[i]=m)}
+try{loadMasks(JSON.parse(localStorage.getItem('flightMasks8')))}catch{}
+function showMask(c,edit,alpha=1){
+ const m=masks[roomId()];if(!m.length)return;
+ c.save();c.beginPath();for(let [x,y] of m)c.lineTo(x,y);c.closePath();
+ if(edit){c.fillStyle='#ffb55044';c.strokeStyle='#ffd4a5';c.lineWidth=4;c.fill();c.stroke();for(let [x,y] of m){c.beginPath();c.arc(x,y,6,0,7);c.fillStyle='#ffe5ae';c.fill()}}
+ else if(m.length>=3&&alpha>0){c.clip();c.globalAlpha=alpha;const i=roomId(),w=941/3,h=1672/3;c.drawImage(places,(i%3)*w+2,Math.floor(i/3)*h+73,w-4,h-146,0,0,720,960)}
+ c.restore()
+}
+function setTrace(v){tracing=v;$('mask8').textContent=v?'Finish outline':'Outline foreground'}
+$('mask8').onclick=()=>setTrace(!tracing);
+$('undo8').onclick=()=>{masks[roomId()].pop();persist()};
+$('clear8').onclick=()=>{masks[roomId()]=[];persist()};
+// Normalized to the studio's 720 x 960 crop. Each stop has x, y and proximity.
+const tracks=[
+[[360,610,78],[168,429,30],[254,190,25],[556,344,34],[417,546,60],[197,645,45],[333,355,25],[551,518,38],[360,610,78]],
+[[360,610,78],[169,330,24],[350,258,26],[553,414,32],[340,456,50],[186,572,38],[259,306,28],[523,536,47],[360,610,78]],
+[[360,610,78],[173,433,30],[373,320,26],[545,192,23],[463,439,44],[196,560,33],[388,422,40],[543,603,40],[360,610,78]],
+[[360,610,78],[521,482,30],[430,275,18],[250,302,20],[171,501,33],[411,592,51],[542,368,29],[251,426,40],[360,610,78]],
+[[360,610,78],[540,344,35],[321,181,25],[163,247,21],[380,397,50],[548,481,42],[327,305,34],[189,443,45],[360,610,78]],
+[[360,610,78],[179,452,33],[384,252,24],[557,175,19],[386,428,46],[181,601,41],[344,527,51],[513,649,54],[360,610,78]],
+[[360,610,78],[519,434,31],[491,198,25],[232,242,21],[161,442,24],[384,403,29],[546,559,37],[225,577,48],[360,610,78]],
+[[360,610,78],[184,443,41],[223,218,27],[499,179,17],[551,368,24],[353,528,38],[169,536,33],[432,646,51],[360,610,78]],
+[[360,610,78],[172,389,29],[292,183,22],[530,284,24],[418,509,42],[184,593,39],[308,334,27],[535,534,41],[360,610,78]]];
+const lights=[['#ff9835',.51,.72],['#ffbc63',.29,.13],['#ffdcac',.82,.26],['#ffac46',.35,.14],['#80a0ff',.66,.11],['#62efd6',.74,.15],['#ffd15c',.7,.47],['#ffbe52',.66,.4],['#c4ddff',.2,.27]];
+let paths=structuredClone(tracks),routeEditing=false,waypoint=0,routeDragging=false;
+const roomId=()=>+$('room').value;
+function validPaths(a){return Array.isArray(a)&&a.length===9&&a.every(t=>Array.isArray(t)&&t.length===9&&t.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&p[0]>=0&&p[0]<=720&&p[1]>=0&&p[1]<=960&&p[2]>=0&&p[2]<=100))}
+try{let a=JSON.parse(localStorage.getItem('routes8'));if(validPaths(a))paths=a}catch{}
+function persist(){try{localStorage.setItem('flightMasks8',JSON.stringify(masks));localStorage.setItem('routes8',JSON.stringify(paths));$('routeInfo').textContent='Saved on this device'}catch{$('routeInfo').textContent='Use Save preset to keep your routes'}}
+function route(q){
+ const list=paths[roomId()],u=clamp(q)*8,i=Math.min(7,Math.floor(u)),v=u-i;
+ const [a,b,d,e]=[list[Math.max(0,i-1)],list[i],list[i+1],list[Math.min(8,i+2)]];
+ let [x,y,z]=b.map((n,k)=>n+.5*v*(d[k]-a[k]+v*(2*a[k]-5*n+4*d[k]-e[k]+v*(3*(n-d[k])+e[k]-a[k]))));
+ const s=.34+.0064*clamp(z,0,100),r=267*s+10;
+ return {x:clamp(x,r,720-r),y:clamp(y,r,960-r),s}
+}
+function stopFlight(){flight=-1e5;$('routePlay').textContent='Fly · 15s'}
+function editRoute(on){setTrace(false);routeEditing=on;routeDragging=false;stopFlight();stage.style.touchAction=on?'none':'';$('editRoute').textContent=on?'Done':'Edit route';$('routeTools').hidden=!on;$('depth8').value=paths[roomId()][waypoint][2]}
+function takeoff(){editRoute(false);flight=performance.now();$('routePlay').textContent='Stop flight'}
+$('editRoute').onclick=()=>editRoute(!routeEditing);
+$('routePlay').onclick=()=>flight<0?takeoff():stopFlight();
+$('room').addEventListener('change',()=>{waypoint=0;editRoute(routeEditing)});
+$('depth8').oninput=()=>{paths[roomId()][waypoint][2]=+$('depth8').value;persist()};
+$('restore8').onclick=()=>{paths[roomId()]=structuredClone(tracks[roomId()]);editRoute(true);persist()};
+function move8(e){
+ const b=stage.getBoundingClientRect(),x=(e.clientX-b.left)*720/b.width,y=(e.clientY-b.top)*960/b.height,list=paths[roomId()];
+ if(tracing){if(e.type==='pointerdown'&&masks[roomId()].length<100){masks[roomId()].push([x,y]);persist()}return}
+ if(e.type==='pointerdown'){
+  let dist=48;waypoint=-1;
+  list.forEach(([a,b],i)=>{let p=route(i/8),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;waypoint=i}});
+  if(waypoint<0){waypoint=0;return}
+  stage.setPointerCapture(e.pointerId);routeDragging=true;$('depth8').value=list[waypoint][2];return
+ }
+ if(!routeDragging)return;
+ const r=267*(.34+.0064*list[waypoint][2])+10;
+ list[waypoint]=[clamp(x,r,720-r),clamp(y,r,960-r),list[waypoint][2]]
+}
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])stage.addEventListener(type,e=>{
+ if(!routeEditing)return;
+ if(type==='pointerup'||type==='pointercancel'){if(routeDragging)persist();routeDragging=false}else move8(e)
+});
+function map8(c){
+ c.save();c.fillStyle='#02161265';c.fillRect(0,0,720,960);c.beginPath();
+ for(let j=0;j<=180;j++){let p=route(j/180);c.lineTo(p.x,p.y)}
+ c.strokeStyle='#ffe2a0';c.lineWidth=4;c.stroke();c.textAlign='center';c.font='bold 23px sans-serif';
+ for(let i=8;i>=0;i--){const p=route(i/8);c.fillStyle=waypoint===i?'#ffd077':'#134d49';c.beginPath();c.arc(p.x,p.y,24,0,7);c.fill();c.stroke();c.fillStyle=waypoint===i?'#132321':'white';c.fillText(i+1,p.x,p.y+8)}
+ showMask(c,true);c.restore()
+}
+const plane=canvas(512,512),ink=plane.getContext('2d');
+function airborne(c,ms,t){
+ let q=clamp((t-1)/13),p=route(q),vx=route(q+.005).x-route(q-.005).x;
+ const w=pulse(t,0,1,14,15),s=mix(1.48,p.s,w),x=mix(360,p.x,w),y=mix(670,p.y,w)+6*Math.sin(t*12.5)*s;
+ const [tone,lx,ly]=lights[roomId()],cold=[4,5,8].includes(roomId());
+ const img=artList[8],d=img.width/2,frame=t*1000/170;
+ ink.clearRect(0,0,512,512);
+ function tile(i,alpha){ink.globalAlpha=alpha;ink.drawImage(img,i%2*d,Math.floor(i/2)%2*d,d,d,0,0,512,512)}
+ const k=Math.floor(frame),a=smooth((frame-k-.55)/.45);
+ ink.globalCompositeOperation='lighter';tile(k,1-a);tile(k+1,a);ink.globalAlpha=1;
+ const side=vx<0?-1:1;
+ ink.globalCompositeOperation='source-atop';ink.fillStyle=cold?'#152859':'#381805';ink.globalAlpha=(cold?.22:.09)+.13*(1-p.s);ink.fillRect(0,0,512,512);
+ const g=ink.createLinearGradient(256+side*(lx*720-x)*.6,ly*480,256-side*(lx*720-x)*.6,512-ly*480);
+ g.addColorStop(0,tone);g.addColorStop(1,tone+'00');ink.globalAlpha=.26;ink.fillStyle=g;ink.fillRect(0,0,512,512);ink.globalAlpha=1;ink.globalCompositeOperation='source-over';
+ c.save();c.globalAlpha=w;
+ for(let j=1;j<=15;j++){const prev=route(q-j*.004);if(q<j*.004)break;c.fillStyle='#ffe6ad';c.globalAlpha=w*(1-j/16)*.8;c.beginPath();c.arc(prev.x+9*Math.sin(j*17),prev.y+59*prev.s+j,3.4*(1-j/18),0,7);c.fill()}
+ c.globalAlpha=w;c.translate(x,y);c.rotate(clamp(vx*.016,-.22,.22));c.scale(side*s,s);c.translate(-256,-256);c.drawImage(plane,0,0);
+ const glow=c.createRadialGradient(384,219,2,384,219,54+45*pulse((ms-glowAt)/1000,0,.2,1,2));glow.addColorStop(0,'#ff9977');glow.addColorStop(1,'#ff170000');c.globalCompositeOperation='screen';c.globalAlpha=w*(.54+.16*Math.sin(t*6));c.fillStyle=glow;c.fillRect(280,110,220,220);c.restore();showMask(c,false,w*(1-smooth((p.s-.53)/.2)))
+}
+
+
 function guestRender(c,p,ms){
  let t=(ms-gestureStart)/1000,wave=pulse(t,0,.3,1.07,1.65),u=Math.sin(t*9)*wave;
  const deer=who===3,mrs=who===1;
@@ -640,17 +734,15 @@ function guestRender(c,p,ms){
  let x=360+(mrs?.18:1)*p.x+shake*17+twist*24,y=(mrs?411:deer?440:388)+(mrs?.2:1)*p.y+p.breath+(mrs?0:dip+peek*18)-laugh*9*Math.abs(Math.sin(13*t));
  let z=(customizing?1.72:mrs?2.46:deer?2.29:1.34)*(1+peek*.055+p.tension*.006);
  if(customizing){c.drawImage(guestSurface,0,120,720,720);return}
- const life=(ms-flight)/1000,fly=deer?pulse(life,0,1.25,5.6,7):0;
- if(fly){
-   const a=life*1.91;
-   x+=fly*218*Math.sin(a);y+=fly*(-105+147*Math.cos(a*1.47));
-   angle+=fly*.29*Math.cos(a);z*=1-fly*(.76+.065*Math.sin(a))
- }
- c.save();c.translate(x,y);c.rotate(mrs?angle*.17:angle);c.scale(z,z);c.translate(...(mrs?[-229,-179]:deer?[-215,-192]:[-233,-164]));
+ const life=(ms-flight)/1000;
+ if(deer&&routeEditing){map8(c);return}
+ if(deer&&flight>=0&&life>=15)stopFlight();
+ const flying=deer&&life>=0&&life<15;
+ if(flying&&life>=1&&life<=14){airborne(c,ms,life);return}
+  c.save();if(flying)c.globalAlpha=1-pulse(life,0,1,14,15);c.translate(x,y);c.rotate(mrs?angle*.17:angle);c.scale(z,z);c.translate(...(mrs?[-229,-179]:deer?[-215,-192]:[-233,-164]));
  if(who===2)c.drawImage(artList[6],790,0,746,1024,233-(1202-790)/1.19,164-290/1.19,746/1.19,1024/1.19);
  if(deer){
    c.save();
-   if(fly){c.beginPath();c.moveTo(-10,-25);c.lineTo(430,-25);c.lineTo(430,525-195*fly);c.quadraticCurveTo(212,525+32*fly,-10,525-195*fly);c.closePath();c.clip()}
    // Continue the painted chest below the original crop during nods and rolls.
    const W=guestSurface.width,H=guestSurface.height;c.drawImage(guestSurface,0,0,418,418);
    c.drawImage(guestSurface,0,H*402/418,W,H*15/418,0,402,418,124);c.restore()
@@ -662,7 +754,7 @@ function guestRender(c,p,ms){
    glow.addColorStop(0,'#fff2af');glow.addColorStop(.24,'#ff3015');glow.addColorStop(1,'#ff001000');
    c.globalCompositeOperation='screen';c.globalAlpha=clamp(light);c.fillStyle=glow;c.fillRect(223-r,ny-r,2*r,2*r)
  }
- c.restore()
+ c.restore();if(flying)airborne(c,ms,life)
 }
 
 function board(c,p,ms){
@@ -1147,6 +1239,6 @@ function tick(ms){
 }
 const assets={};
 Promise.all(profile.files.map(name=>new Promise((resolve,reject)=>{let img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error(name));img.src=assets[name]||'../northpole/'+name+'.webp'}))).then(images=>{
- [sheet,body,places,cookies]=images;oval(g,227,216,137,152);prepareArm();makePortraits(images);artList=images;drawActor=rig();castReady=true;switchRole(1);pose(mood);requestAnimationFrame(tick)
+ [sheet,body,places,cookies]=images;oval(g,227,216,137,152);prepareArm();makePortraits(images);artList=images;drawActor=rig();castReady=true;switchRole(3);pose(mood);requestAnimationFrame(tick)
 }).catch(e=>{$('live').textContent='Could not load '+e.message});
 </script></html>
