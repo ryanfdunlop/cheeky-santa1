@@ -383,6 +383,9 @@ function rudolph(c,t){
   if(fly){
     /* distance haze: the further away he is, the more he takes on the room's own dark */
     fg.globalCompositeOperation="source-atop";fg.globalAlpha=w*.42*(1-fly.near);fg.fillStyle=SKY.indexOf(S.location)>=0?"#16304f":"#3a1d10";fg.fillRect(0,0,450,800);
+    /* and the room's own lamp, fire or sky catches him on the side that faces it */
+    var FL=FLY_LIGHT[flyRoom()],lx=3+FL[1]*444,ly=105+FL[2]*590,lamp=fg.createRadialGradient(lx,ly,10,lx,ly,330);
+    lamp.addColorStop(0,FL[0]);lamp.addColorStop(1,"rgba(0,0,0,0)");fg.globalAlpha=w*.3;fg.fillStyle=lamp;fg.fillRect(0,0,450,800);
     fg.globalAlpha=1;fg.globalCompositeOperation="source-over";
   }
   c.drawImage(figures,0,0);
@@ -420,14 +423,36 @@ function flyTiles(img){
   for(var i=0;i<4;i++){var tl=mk(512,512);tl.getContext("2d").drawImage(img,i%2*d,Math.floor(i/2)*d,d,d,0,0,512,512);out.push(tl)}
   return out;
 }
+/* V8 routes: one hand-laid lap per room, nine stops each (x, y, how close 0..100), in the studio's 720 x 960 crop.
+   Every lap starts and ends at his standing spot. A saved set from the studio's route editor (same format) replaces them. */
+var ROUTES=[
+[[360,610,78],[168,429,30],[254,190,25],[556,344,34],[417,546,60],[197,645,45],[333,355,25],[551,518,38],[360,610,78]],
+[[360,610,78],[169,330,24],[350,258,26],[553,414,32],[340,456,50],[186,572,38],[259,306,28],[523,536,47],[360,610,78]],
+[[360,610,78],[173,433,30],[373,320,26],[545,192,23],[463,439,44],[196,560,33],[388,422,40],[543,603,40],[360,610,78]],
+[[360,610,78],[521,482,30],[430,275,18],[250,302,20],[171,501,33],[411,592,51],[542,368,29],[251,426,40],[360,610,78]],
+[[360,610,78],[540,344,35],[321,181,25],[163,247,21],[380,397,50],[548,481,42],[327,305,34],[189,443,45],[360,610,78]],
+[[360,610,78],[179,452,33],[384,252,24],[557,175,19],[386,428,46],[181,601,41],[344,527,51],[513,649,54],[360,610,78]],
+[[360,610,78],[519,434,31],[491,198,25],[232,242,21],[161,442,24],[384,403,29],[546,559,37],[225,577,48],[360,610,78]],
+[[360,610,78],[184,443,41],[223,218,27],[499,179,17],[551,368,24],[353,528,38],[169,536,33],[432,646,51],[360,610,78]],
+[[360,610,78],[172,389,29],[292,183,22],[530,284,24],[418,509,42],[184,593,39],[308,334,27],[535,534,41],[360,610,78]]];
+/* where each room's main light is (colour, x, y as shares of the crop): it tints him as he passes */
+var FLY_LIGHT=[["#ff9835",.51,.72],["#ffbc63",.29,.13],["#ffdcac",.82,.26],["#ffac46",.35,.14],["#80a0ff",.66,.11],["#62efd6",.74,.15],["#ffd15c",.7,.47],["#ffbe52",.66,.4],["#c4ddff",.2,.27]];
+function okRoutes(a){return Array.isArray(a)&&a.length===9&&a.every(function(r){return Array.isArray(r)&&r.length===9&&r.every(function(p){return Array.isArray(p)&&p.length===3&&p.every(function(n){return typeof n==="number"&&isFinite(n)})&&p[0]>=0&&p[0]<=720&&p[1]>=0&&p[1]<=960&&p[2]>=0&&p[2]<=100})})}
+try{var savedRoutes=JSON.parse(localStorage.getItem("santa.routes")||"null");if(okRoutes(savedRoutes))ROUTES=savedRoutes}catch(e){}
+function flyRoom(){var i=ROOMS.indexOf(S.location);return i<0?0:i}
 function flyPoint(q){
-  var a=q*Math.PI*2,near=.5-.5*Math.cos(a*1.5+.6);
-  return {x:225+168*Math.sin(a*2+.3)*(.55+.45*near),y:250+95*Math.sin(a*3+1.1)+150*near,near:near,s:.2+.42*near};
+  var list=ROUTES[flyRoom()],u=Math.max(0,Math.min(1,q))*8,i=Math.min(7,Math.floor(u)),v=u-i;
+  var a=list[Math.max(0,i-1)],b=list[i],d=list[i+1],e=list[Math.min(8,i+2)],o=[0,0,0],k;
+  for(k=0;k<3;k++)o[k]=b[k]+.5*v*(d[k]-a[k]+v*(2*a[k]-5*b[k]+4*d[k]-e[k]+v*(3*(b[k]-d[k])+e[k]-a[k])));
+  /* studio crop to the live 450 x 800 picture; he is kept whole inside the frame */
+  var z=Math.max(0,Math.min(100,o[2])),s=(.34+.0064*z)*.617,r=165*s+6;
+  return {x:Math.max(r,Math.min(450-r,2.87+.617*o[0])),y:Math.max(104+r,Math.min(700-r*.4,104.8+.615*o[1])),near:Math.max(0,Math.min(1,(z-15)/65)),s:s};
 }
 function flight(t){
   var e=t-flyAt;if(e<0)return null; /* asked for a moment after this frame began: he takes off on the next one */
   if(e>=flyMs){if(flyAt>-1e8){flyAt=-1e9;if(NP.onland)setTimeout(NP.onland,0)}return null}
-  var q=e/flyMs,p=flyPoint(q),p2=flyPoint(q+.004);
+  /* the lap itself runs between take-off and landing, as in the studio (1 s up, 13 s around, 1 s down at 15 s) */
+  var q=Math.max(0,Math.min(1,(e-flyMs/15)/(flyMs*13/15))),p=flyPoint(q),p2=flyPoint(Math.min(1,q+.004));
   var vx=(p2.x-p.x)/(.004*flyMs)*1000;
   /* a little crouch, then up; the last stretch eases him back down onto his spot */
   p.w=ease(e/900)*ease((flyMs-e)/1100);
@@ -849,11 +874,14 @@ var NP={
      2 by 2 sheet) is picked up when present; until then his portrait flies. */
   fly:function(ms){
     if(S.who!=="rudolph"||!art.rudolph||flyAt>-1e8)return false;
-    flyMs=Math.round(clamp(ms,4000,20000,9000));flyAt=now()+(running?0:50);
+    flyMs=Math.round(clamp(ms,4000,20000,15000));flyAt=now()+(running?0:50);
     if(!waiting["rudolph-fly"])waiting["rudolph-fly"]=loadImg("rudolph-fly").then(function(img){if(img)art.fly=flyTiles(img)});
     return flyMs;
   },
   flying:function(){return flyAt>-1e8},
+  /* flight routes: read them all, or replace them with a set saved from the studio's route editor (kept on this device) */
+  routes:function(set){if(set===null){try{localStorage.removeItem("santa.routes")}catch(e){}return ROUTES}if(set!==undefined){if(!okRoutes(set))return false;ROUTES=set;try{localStorage.setItem("santa.routes",JSON.stringify(set))}catch(e){}}return ROUTES},
+  flyAt:function(q){return flyPoint(q)},
   onland:null,
   star:function(){if(SKY.indexOf(S.location)<0||meteorStart>=0)return false;meteorStart=now();meteorDir=-meteorDir;return true},
   onstar:null,
