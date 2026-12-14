@@ -89,7 +89,7 @@ function create(src){
   /* ---------- WebGL mesh ---------- */
   var out=canvas(900,1600),gl=null;
   try{gl=out.getContext("webgl",{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){gl=null}
-  if(!gl)return null;
+  if(!gl){create.error="no WebGL";return null}
   var ax=P.anchor[0],ay=P.anchor[1];
   var program=gl.createProgram();
   function shader(type,code){
@@ -222,7 +222,7 @@ function create(src){
  gl_FragColor=overlay+base*(1.-overlay.a);
  }`);
     gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  }catch(e){try{console.warn("North Pole rig: "+e.message)}catch(_){}return null}
+  }catch(e){create.error="shader: "+String(e.message).slice(0,120);try{console.warn("North Pole rig: "+e.message)}catch(_){}return null}
   gl.useProgram(program);
   function loc(k){return gl.getUniformLocation(program,k)}
   /* the mesh covers the whole body painting (1024 by 1536), 7 px cells */

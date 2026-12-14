@@ -57,14 +57,15 @@ function preloadRest(){
 }
 
 /* ---------- Santa Studio v5 rig (switch: ?rig=1 once, ?rig=0 to turn off; needs WebGL, else the classic picture stays) ---------- */
-var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false};
+var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false,err:"",n:0,cl:0,sp:0,sc:0};
 try{var rq=/[?&]rig=([01])/.exec(location.search);if(rq)localStorage.setItem("santa.rig",rq[1]);RIG.want=localStorage.getItem("santa.rig")==="1"}catch(e){RIG.want=/[?&]rig=1/.test(location.search)}
 function rigOn(){return RIG.want&&!!RIG.rig&&!snack&&RIG.rig.has(S.who)&&!RIG.rig.lost()}
 function rigLoad(){
   if(!RIG.want||RIG.loading)return RIG.loading;
-  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=7.3";sc.onload=res;sc.onerror=res;document.head.appendChild(sc)})
+  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=7.4";sc.onload=res;sc.onerror=function(){RIG.err="rig.js did not load";res()};document.head.appendChild(sc)})
     .then(function(){return Promise.all([need("santa"),need("jolly"),loadImg("cookies"),loadImg("mrs"),loadImg("rusty"),loadImg("cast"),loadImg("rudolph")])})
-    .then(function(r){try{if(window.NorthPoleRig&&art.santa&&art.jolly)RIG.rig=window.NorthPoleRig.create({tiles:art.santa,body:art.jolly,cookies:r[2],mrs:r[3],rusty:r[4],cast:r[5],rudolph:r[6]})}catch(e){RIG.rig=null}});
+    .then(function(r){try{if(window.NorthPoleRig&&art.santa&&art.jolly)RIG.rig=window.NorthPoleRig.create({tiles:art.santa,body:art.jolly,cookies:r[2],mrs:r[3],rusty:r[4],cast:r[5],rudolph:r[6]});else if(!RIG.err)RIG.err="art missing";
+      if(!RIG.rig&&!RIG.err)RIG.err=(window.NorthPoleRig&&window.NorthPoleRig.create.error)||"could not start"}catch(e){RIG.rig=null;RIG.err="error: "+String(e&&e.message).slice(0,120)}});
   return RIG.loading;
 }
 
@@ -468,7 +469,8 @@ function render(t){
   M.talk+=(amp-M.talk)*(1-Math.exp(-DT/110));
   M.kick=kq<1?.007*Math.sin(Math.PI*Math.min(1,kq*1.6))*(1-kq):0;
   M.px=2*Math.sin(t*.00023+1.3)+.8*Math.sin(t*.00061);M.py=2.2*Math.sin(t*.00019)+.8*Math.cos(t*.00053);
-  if(rigOn()){RIG.r=r;RIG.level=level;RIG.talk=t-lastLevel<400&&level>.02;show(t,0,0);return}
+  if(RIG.want&&!rigOn())RIG.cl++;
+  if(rigOn()){RIG.n++;RIG.r=r;RIG.level=level;RIG.talk=t-lastLevel<400&&level>.02;show(t,0,0);return}
   if(S.who==="mrs"){
     mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:blink?1:sh||(r==="Jolly"?2:0);
     show(t,0,beat*k);return;
@@ -561,12 +563,17 @@ var NP={
   speech:function(who,chars,times,end){
     if(!RIG.rig)return false;
     if(!who){RIG.rig.speech("",null);return true}
+    RIG.sp++;
     if(typeof chars==="string")RIG.rig.speechText(who,chars,+times,+end);else RIG.rig.speech(who,chars,times,end);
     return true;
   },
   /* no letter times (the Android app): give the rig the words now being spoken and it follows them by ear */
-  script:function(who,text){if(!RIG.rig)return false;return RIG.rig.script(who,text)},
+  script:function(who,text){if(!RIG.rig)return false;RIG.sc++;return RIG.rig.script(who,text)},
   rig:function(){return RIG.rig&&RIG.want?RIG.rig.stats():null},
+  /* plain facts for the Settings line and the call record: is the new animation really drawing? */
+  rigState:function(){var st=RIG.rig?RIG.rig.stats():null;
+    return {want:RIG.want,ready:!!RIG.rig,lost:!!(RIG.rig&&RIG.rig.lost()),err:RIG.err,rigFrames:RIG.n,classicFrames:RIG.cl,timed:RIG.sp,byEar:RIG.sc,
+      fps:slowFps&&S.fps>slowFps?slowFps:S.fps,paintMs:Math.round(costAvg*10)/10,who:S.who,follow:st?st.follow:""}},
   glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
   interrupt:function(){
     closed=turn;until=0;reaction="";external=0;
