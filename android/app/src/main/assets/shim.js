@@ -50,7 +50,7 @@
     switch (name) {
       case "connect": case "started":
         if (o.conversationId) s.id = o.conversationId;
-        if (!s.connected) { s.connected = true; call(opts.onStatusChange, { status: "connected" }); call(opts.onConnect, { conversationId: s.id }); if (s.res) { s.res(s.conv); s.res = null } }
+        if (!s.connected) { s.connected = true; if (s.res) { s.res(s.conv); s.res = null } /* let the page store the call object before its onConnect runs */ setTimeout(function () { if (s.done) return; call(opts.onStatusChange, { status: "connected" }); call(opts.onConnect, { conversationId: s.id }) }, 40) }
         break;
       case "mode": call(opts.onModeChange, { mode: o.mode }); break;
       case "user": call(opts.onMessage, { source: "user", role: "user", message: o.message }); break;
