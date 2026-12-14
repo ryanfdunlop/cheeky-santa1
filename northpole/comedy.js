@@ -478,6 +478,193 @@ var NAMES={santa:"SANTA",mrs:"MRS. CLAUS",rusty:"RUSTY",rudolph:"RUDOLPH",twinkl
 var COUNT={santa:3,mrs:2,rusty:2,rudolph:1,twinkle:0};
 
 /* tier: -1..3. opts.from: who leads (santa, mrs, rusty, rudolph, operator). opts.topUp: true for a mid-call refill. */
+/* OPENING LINES: the first thing the caller hears. A different one every call, dealt like the jokes and never repeated until the pool runs out.
+   {n} becomes " Name" and {c} becomes ", Name" (both empty when no name was given). Pools: clean (under 9 and family), teen, adult (18+), x. */
+var OPEN={
+santa:{
+clean:[
+"Ho ho ho! Hello{n}! It's Santa, calling all the way from the North Pole. How are you today?",
+"[laughs] Well, well, well{c}! It's Santa! I was just checking my list and your name jumped right off the page. How are you?",
+"Hello{n}! Santa here. I had to ring you, the reindeer would not stop asking about you. What have you been up to?",
+"Ho ho! Is that{y} I hear? It's Santa! I'm in my big red chair with a cookie I am not supposed to have. Don't tell Mrs. Claus. How are you?",
+"Merry Christmas{c}! It's Santa! The workshop is so noisy I had to hide in the cupboard to call you. What's new with you?",
+"Oh, there you are{c}! Santa here. I've got snow in my boots and a question for you: have you been good this year?",
+"Hello hello{c}! It's Santa! Rudolph says hi, well, he blinked his nose, which is the same thing. How is your day going?",
+"[laughs] Guess who{c}! Big red suit, white beard, loves cookies. That's right, it's Santa! What are you up to?",
+"Jingle bells{c}! It's Santa Claus! I've just finished feeding the reindeer and I thought, I know who I should call. How are you doing?",
+"Well hello{n}! It's Santa. I was polishing the sleigh and I got soap in my beard, so I took a break to call you. Tell me, what is the best thing that happened today?"],
+teen:[
+"[laughs] Ho ho ho{c}! Is that really you? My goodness, you have grown so much since we last spoke. What on earth have they been feeding you?",
+"Well, well{c}. Santa here. I've got your file open on my desk and, wow, it is thicker than last year. Care to explain?",
+"{h}! It's Santa. Yes, the real one. No, I will not prove it. So, what have you been up to that I already know about?",
+"Ho ho, hello{n}! Santa calling. I'd have texted, but apparently you leave people on read. How are you?",
+"Ah{c}, there you are. It's Santa. Quick question before we start: how many hours of screen time are we admitting to today?",
+"[laughs] Hello{n}! Santa here. The elves took bets on whether you would pick up. I lost five candy canes. What's going on?",
+"It's Santa{c}! I was reading the Naughty List out loud and somebody stopped me at your name. Anything you would like to say for yourself?",
+"Hello{n}! It's the big man in red. I've had three coffees and a reindeer just sneezed on me, so be nice. How are things?",
+"Well, look who answered{c}! Santa here. I saw your bedroom on the sleigh cam. We need to talk. But first, how are you?",
+"Ho ho! Santa on the line{c}. I've got ten minutes before Mrs. Claus finds out I ate her shortbread. Entertain me. What's new?"],
+adult:[
+"[laughs] Ho ho ho{c}! Is that really you? Bloody hell, you got old. What happened?",
+"Well, well{c}. It's Santa. I'm two shots of Sleigh Fuel in and feeling honest. How the hell are you?",
+"{h}! Santa here. I've seen your year and, damn, we need to talk. Pour yourself something first.",
+"Ho ho, hello{n}! It's Santa. Mrs. Claus has gone to bed and I've found the tequila. What are we drinking?",
+"Ah{c}, you picked up. It's Santa. I've been at work since the fourth century and my back is killing me. Cheer me up.",
+"[laughs] It's Santa{c}! Don't worry, I'm not calling about the Naughty List. Well, I am a bit. What the hell was March about?",
+"Hello{n}! Big man in red here. The elves have clocked off, the reindeer are fed and I've got a drink. Give me the gossip.",
+"Well, look who it is{c}! Santa calling. I checked your list twice and I've got questions about both times. How have you been?",
+"Ho ho! Santa on the line{c}. Rusty's passed out under the tree again, so it's just you and me. What's new, you old troublemaker?",
+"{h}! It's Santa. I've got cinnamon schnapps in one hand and your file in the other, and only one of them is going down easy. Talk to me."],
+x:[
+"[laughs] Ho ho ho{c}! Fuck me, is that really you? You look like the before picture. How the hell are you?",
+"Well, well{c}. It's Santa. I'm four shots deep, the wife's asleep and I have no fucking filter. What are we talking about?",
+"{h}! Santa here. I've seen your browser history and, Christ, we need a drink. What have you got?",
+"Ho ho, hello{n}! It's Santa, the only man who comes once a year and still gets a parade. How's your love life, or should I not ask?",
+"Ah{c}, you picked up. It's Santa. I've been emptying my sack all over the world and I'm knackered. Tell me something filthy.",
+"[laughs] It's Santa{c}! Relax, everybody's on the Naughty List by your age. I just want the fucking details.",
+"Hello{n}! Big man in red here. Mrs. Claus says I only last one night a year, so I'm drinking. Join me and tell me who you've been doing.",
+"Well, look who it is{c}! Santa calling. I know when you are sleeping and I know who with. Shit taste, by the way. How are you?",
+"Ho ho! Santa on the line{c}. Rusty's stoned in the stable and the elves are at it in the wrapping room, so I've got time. What's new, you dirty bastard?",
+"{h}! It's Santa. I've squeezed down a lot of tight chimneys this year and yours was the saddest bloody bedroom of the lot. Explain yourself."]},
+mrs:{
+clean:[
+"<MrsClaus>Hello{n}, dear! It's Mrs. Claus. Santa is hiding from me in the kitchen, so I thought I'd ring you myself.</MrsClaus>",
+"<MrsClaus>Oh, hello{n}, sweetheart! It's Mrs. Claus. I've just taken the gingerbread out and I had a minute, so I called my favourite. How are you?</MrsClaus>",
+"<MrsClaus>Is that{y}? Oh, lovely! It's Mrs. Claus, dear. Santa has flour in his beard and thinks I haven't noticed. How is your day?</MrsClaus>",
+"<MrsClaus>Hello, my dear{n}! Mrs. Claus here. I'm knitting a scarf for a reindeer and I needed a little chat. What have you been up to?</MrsClaus>",
+"<MrsClaus>Well, hello{n}! It's Mrs. Claus. I stole the phone while Santa was counting cookies. He counts them twice, you know. How are you, pet?</MrsClaus>",
+"<MrsClaus>Oh{c}, there you are! It's Mrs. Claus. The kettle is on and the elves are finally quiet. Tell me all your news.</MrsClaus>",
+"<MrsClaus>Hello{n}, poppet! Mrs. Claus speaking. Somebody tracked snow all through my kitchen and I suspect a man in red boots. How are you today?</MrsClaus>",
+"<MrsClaus>Merry Christmas{c}! It's Mrs. Claus. I've got cocoa, a warm fire and five whole minutes to myself, so I rang you. How are you keeping?</MrsClaus>"],
+adult:[
+"<MrsClaus>Hello{n}, dear. It's Mrs. Claus. I've got a Polar Bear in my hand, it's mostly milk, and Santa's asleep in his chair. Let's have a proper natter.</MrsClaus>",
+"<MrsClaus>Oh{c}, thank goodness, an adult. It's Mrs. Claus. I've spent all day with elves and one husband. Tell me something scandalous.</MrsClaus>",
+"<MrsClaus>Is that{y}? It's Mrs. Claus, sweetheart. He's in the garage with the tequila, pretending to fix the sleigh. How the devil are you?</MrsClaus>",
+"<MrsClaus>Hello{n}, pet. Mrs. Claus here. I'm on my second cocktail and my first honest opinion of the day. Would you like to hear it?</MrsClaus>",
+"<MrsClaus>Well, hello{n}. It's Mrs. Claus. Four hundred years married, dear, and he still leaves his boots on the damn stairs. How's your love life?</MrsClaus>",
+"<MrsClaus>Oh, lovely, it's{y}! Mrs. Claus speaking. I told Santa I was going to bed. I lied. What are we drinking, dear?</MrsClaus>",
+"<MrsClaus>Hello, dear{n}. It's Mrs. Claus. I've read your file. I'm not cross, I'm just a little bit impressed. Go on, tell me everything.</MrsClaus>"],
+x:[
+"<MrsClaus>Hello{n}, dear. It's Mrs. Claus. Santa's passed out, the Polar Bear is strong and I've not had a decent seeing to since the eighteen hundreds. How are you?</MrsClaus>",
+"<MrsClaus>Oh{c}, a grown up, thank fuck. It's Mrs. Claus. I've had three cocktails and I'm feeling chatty. Who have you been up to?</MrsClaus>",
+"<MrsClaus>Is that{y}? It's Mrs. Claus, sweetheart. He comes once a year, dear, and he needs a nap after. Please tell me your life is more exciting.</MrsClaus>",
+"<MrsClaus>Hello{n}, pet. Mrs. Claus here. I told him I had a headache. I don't. I've got a drink, a phone and a filthy mind. Entertain me.</MrsClaus>",
+"<MrsClaus>Well, hello{n}. It's Mrs. Claus. Four hundred years of the same man and the same sack, dear. Say something dirty before I forget how it goes.</MrsClaus>",
+"<MrsClaus>Oh, lovely, it's{y}. Mrs. Claus speaking. I've seen your Naughty List file, you dirty little thing. I laminated it. Talk me through page three.</MrsClaus>",
+"<MrsClaus>Hello, dear{n}. It's Mrs. Claus. The elves think I bake at night. I drink and I ring strangers, sweetheart. So, what are you wearing, and is it clean?</MrsClaus>"]},
+rusty:{
+clean:[
+"<Rusty>Uh, hi{n}. It's Rusty, from the workshop. Don't tell Santa I'm using his phone, okay?</Rusty>",
+"<Rusty>Hey{n}. Rusty here. Head elf. Well, loudest elf. I'm on my break, so make it good. What's up?</Rusty>",
+"<Rusty>Psst{c}! It's Rusty. I'm hiding behind the teddy bear pile. The boss thinks I'm working. How are you?</Rusty>",
+"<Rusty>Oh, great, it's{y}. I mean, great! It's Rusty. I've wrapped nine hundred presents today and my thumbs hurt. What do you want?</Rusty>",
+"<Rusty>Hi{n}. Rusty the elf. Yes, I'm grumpy. No, it's not your fault. Yet. What's going on?</Rusty>",
+"<Rusty>Hello{n}! It's Rusty. Somebody put glitter in my lunch box again and I've got questions. But first, how are you?</Rusty>",
+"<Rusty>Yeah, hi{n}. Rusty speaking. Santa's busy eating, I mean working, so you get me. Lucky you.</Rusty>",
+"<Rusty>{h}! Hey! It's Rusty. Quick, talk to me, if I look busy on the phone nobody hands me a broom.</Rusty>"],
+teen:[
+"<Rusty>Hey{n}! It's Rusty. Santa's busy, so you get me. Lucky you.</Rusty>",
+"<Rusty>Yeah, hi{n}. Rusty. I'm on my break, which I'm not allowed to take, so talk fast.</Rusty>",
+"<Rusty>Oh look, it's{y}. Rusty here. I built your present with my own two hands, so you're welcome in advance. What's up?</Rusty>",
+"<Rusty>{h}. Rusty. Four hundred years in this workshop and they give me phone duty. Go on then, impress me.</Rusty>",
+"<Rusty>Hey{n}, it's Rusty. I was in the middle of something important on the workshop console. Don't ask. What do you want?</Rusty>",
+"<Rusty>Hi{n}. It's Rusty the elf. Before you ask: no, I'm not jolly, yes, the hat is mandatory. How are you?</Rusty>",
+"<Rusty>Well, well{c}. Rusty here. I've seen your wish list. Bold. Very bold. Let's discuss.</Rusty>",
+"<Rusty>Psst{c}. Rusty. The boss is asleep in the sleigh and I've got his phone. What kind of trouble are we making?</Rusty>"],
+adult:[
+"<Rusty>Hey{n}! It's Rusty. Santa's busy, so you get me. Lucky bloody you.</Rusty>",
+"<Rusty>Yeah{c}, it's Rusty. I've got a Rusty Nail in one hand and no patience in the other. What do you want?</Rusty>",
+"<Rusty>{h}. Rusty. Four hundred years making toys and my pension is a candy cane. Pour me a drink and talk.</Rusty>",
+"<Rusty>Oh, hell, it's{y}. Rusty here. I'm hungover from last Christmas, so keep your voice down. How are you?</Rusty>",
+"<Rusty>Hey{n}, it's Rusty. The boss is on the schnapps and I'm on the rum eggnog, so nobody's flying anything tonight. What's up?</Rusty>",
+"<Rusty>Well, well{c}. Rusty. I'm counting the damn minutes until Acapulco. Entertain me until my flight.</Rusty>",
+"<Rusty>Hi{n}. Rusty the elf. I've had a shit day and a good scotch. Guess which one I'm telling you about.</Rusty>",
+"<Rusty>Psst{c}. It's Rusty. I've nicked Santa's phone and his good whisky. Fancy a shot?</Rusty>"],
+x:[
+"<Rusty>Hey{n}! It's Rusty. Santa's busy, so you get me. I'm high as a fucking kite, by the way. How are you?</Rusty>",
+"<Rusty>Yeah{c}, it's Rusty. I've smoked a blunt the size of a candy cane and I can't feel my hat. What do you want?</Rusty>",
+"<Rusty>{h}. Rusty. Four hundred years old, half a case of scotch in, and I'd still do a better job than your ex. Talk to me.</Rusty>",
+"<Rusty>Oh, shit, it's{y}. Rusty here. Hang on, let me put the bong down. Right. What the fuck is up?</Rusty>",
+"<Rusty>Hey{n}, it's Rusty. I haven't been laid since the moon landing and I've got the munchies. Cheer me up.</Rusty>",
+"<Rusty>Well, well{c}. Rusty. I'm baked, I'm pickled and I'm one flight away from getting some in Acapulco. What have you got for me?</Rusty>",
+"<Rusty>Hi{n}. Rusty the elf. I've read your Naughty List file, you filthy bastard. Respect. Want a shot?</Rusty>",
+"<Rusty>Psst{c}. It's Rusty. I've got Santa's phone, Santa's scotch and a joint behind my ear. What kind of trouble are we making?</Rusty>"]},
+rudolph:{
+clean:[
+"<Rudolph>Um, hi{n}. It's, uh, Rudolph. I'm not really supposed to use the phone.</Rudolph>",
+"<Rudolph>Oh! Um, hello{n}. It's Rudolph. I pressed the buttons with my nose. Is this working?</Rudolph>",
+"<Rudolph>H-hi{n}. It's Rudolph. The, um, red nose one. Santa said I could call if I was quick.</Rudolph>",
+"<Rudolph>Um{c}? It's Rudolph. I was practising my take offs and, uh, I wanted to say hi. So. Hi.</Rudolph>",
+"<Rudolph>Hello{n}. It's, um, Rudolph. Sorry, my voice does that. How are you?</Rudolph>",
+"<Rudolph>Oh, um, hi{n}! It's Rudolph. Dasher dared me to call you. So, uh, here I am.</Rudolph>",
+"<Rudolph>Hi{n}. Rudolph here. I'm, um, in the stable. It's hard to hold a phone with hooves. What are you doing?</Rudolph>"],
+adult:[
+"<Rudolph>Um, h-hi{n}. It's Rudolph. They, uh, made me call. Please be nice. Sorry.</Rudolph>",
+"<Rudolph>Oh no. Um. Hello{n}. It's Rudolph. Everyone here is drinking and I'm, uh, the designated flyer. Sorry.</Rudolph>",
+"<Rudolph>H-hi{n}. Rudolph. Rusty said if I didn't call you he'd, um, hide my hot chocolate. So. Hi. Sorry.</Rudolph>",
+"<Rudolph>Um{c}? It's Rudolph. I'm not sure I'm allowed to be on this line. Is this the grown up one? Oh no.</Rudolph>",
+"<Rudolph>Hello{n}. It's, um, Rudolph. My nose is flickering, that means I'm nervous. It's, uh, always flickering.</Rudolph>",
+"<Rudolph>Oh! Um, hi{n}. Rudolph. Santa's had the schnapps and somebody has to answer the phone. I, uh, I drew the short straw. Sorry.</Rudolph>"]},
+twinkle:{
+clean:[
+"<Operator>Hi{n}, this is Twinkle, North Pole operator! Merry Christmas, sweetie. How may I direct your call? I've got Santa, if he's not in the cookies again, Mrs. Claus, fresh out of the oven, Rudolph, he's a little shy, or his elf Rusty, if you dare.</Operator>",
+"<Operator>North Pole switchboard, Twinkle speaking! Well hello{n}, gumdrop. Who can I get for you today? Santa, Mrs. Claus, Rudolph, or that grumpy elf Rusty?</Operator>",
+"<Operator>Ooh, a call! Hello{n}, dumplin, it's Twinkle on the North Pole line. Santa's polishing the sleigh, Mrs. Claus is baking, Rudolph's being shy and Rusty's being Rusty. Who would you like?</Operator>",
+"<Operator>Thank you for calling the North Pole{c}! This is Twinkle, sweetie. I can ring Santa's big red chair, Mrs. Claus's kitchen, Rudolph's stable or Rusty's workbench. Where to?</Operator>",
+"<Operator>Hello{n}, sugarplum! Twinkle here at the switchboard. All four lines are lit up like a Christmas tree: Santa, Mrs. Claus, Rudolph and Rusty. Which one shall I plug in?</Operator>",
+"<Operator>North Pole, Twinkle speaking, hold on, sweetie, my headset's caught in my hat. There! Hello{n}! Would you like Santa, Mrs. Claus, Rudolph or Rusty the elf?</Operator>",
+"<Operator>Well, bless my bells, it's{y}! This is Twinkle, your North Pole operator. Santa's just in from the stables, Mrs. Claus has cocoa on, Rudolph's blushing and Rusty's grumbling. Who shall I fetch, cupcake?</Operator>",
+"<Operator>Good day{c}, you've reached the North Pole! Twinkle here, dumplin. I've got one jolly Santa, one lovely Mrs. Claus, one shy reindeer and one cranky elf. Take your pick!</Operator>",
+"<Operator>Hi there{n}, it's Twinkle! Merry Christmas, gumdrop. The switchboard's quiet, so you can have anyone you like: Santa, Mrs. Claus, Rudolph, or Rusty if you're feeling brave. Who will it be?</Operator>",
+"<Operator>Jingle jingle, North Pole operator, this is Twinkle! Hello{n}, sweetie pie. Now, who are we calling: the big man himself, Mrs. Claus, Rudolph, or Rusty from the workshop?</Operator>",
+"<Operator>Oh, hello{n}! Twinkle on the line, sweetie. I've been running this switchboard for two hundred years and you're my favourite call today. Santa, Mrs. Claus, Rudolph or Rusty?</Operator>",
+"<Operator>North Pole, how may I sprinkle your day? It's Twinkle, sugarplum. Hello{n}! I can put you through to Santa, Mrs. Claus, Rudolph or Rusty. Just say the word.</Operator>"],
+adult:[
+"<Operator>Hi{n}, this is Twinkle, North Pole operator, after hours line. Hello, sweetie. Santa's on the schnapps, Mrs. Claus has a cocktail, Rusty's on the rum and Rudolph's terrified. Who do you fancy?</Operator>",
+"<Operator>North Pole switchboard, Twinkle speaking. Well, hello{n}, gumdrop. The kids are in bed, so the good lines are open. Santa, Mrs. Claus, Rusty or poor Rudolph?</Operator>",
+"<Operator>Ooh, a grown up! Hello{n}, dumplin, it's Twinkle. Fair warning, everybody up here has had a drink except the reindeer. Who shall I ring?</Operator>",
+"<Operator>Thank you for calling the North Pole after dark{c}. Twinkle here, sweetie. I can give you a tipsy Santa, a saucy Mrs. Claus, a hungover elf or a nervous reindeer. Pick your poison.</Operator>",
+"<Operator>Hello{n}, sugarplum. Twinkle at the switchboard, with a little sherry, don't tell. Santa, Mrs. Claus, Rusty or Rudolph: who's getting your call tonight?</Operator>",
+"<Operator>Well, damn, it's{y}! Twinkle here, cupcake. The bar cart's out and the gossip's flowing. Who do you want: the boss, the missus, the grump or the nose?</Operator>",
+"<Operator>North Pole, Twinkle speaking. Hello{n}, sweetie. I listen in on every line, so I know exactly who's fun tonight. Santa, Mrs. Claus, Rusty or Rudolph?</Operator>",
+"<Operator>Good evening{c}, late line, this is Twinkle. Rusty's already asked me out twice tonight, gumdrop, so please, take him off my hands. Or would you rather Santa, Mrs. Claus or Rudolph?</Operator>"],
+x:[
+"<Operator>[slowly] [sighs] Well... hello{c}... It's Twinkle, on the late line. How have you been, honey? Have you been keeping warm on these long, cold winter nights... or do you need a little help with that?</Operator>",
+"<Operator>[slowly] Mmm... hello{n}... You've reached Twinkle, after dark. I was hoping it would be you, sugar. Tell me... who's been warming your bed this winter?</Operator>",
+"<Operator>[whispers] Well, well{c}... It's Twinkle. The switchboard's all mine tonight, honey... nobody listening but me. So... what are you wearing under that Christmas jumper?</Operator>",
+"<Operator>[slowly] [sighs] Late line... this is Twinkle. Hello{n}, sweet thing... You sound tense. When did somebody last make your toes curl, hmm?</Operator>",
+"<Operator>[slowly] Oh... it's{y}... Twinkle here, honey. I've had a little sherry and I'm feeling nosy... Have you been naughty this year? Go slow... I want every detail.</Operator>",
+"<Operator>[whispers] North Pole... after hours. It's Twinkle, sugar. Hello{n}... I've got all night and a very comfortable chair... What can I do for you... before I put you through?</Operator>",
+"<Operator>[slowly] Mmm... there you are{c}... Twinkle on the line. It gets so cold up here, honey... and you have such a warm voice. Say something nice to me... slowly.</Operator>",
+"<Operator>[slowly] [sighs] Hello{n}... This is Twinkle. I plug things in for a living, sweetheart... and I'm very, very good at it. Now... what do you need tonight?</Operator>",
+"<Operator>[whispers] Well, hello{c}... It's Twinkle. The elves are asleep, the lights are low... and I never hang up first, honey. Tell me... are you alone?</Operator>",
+"<Operator>[slowly] Oh, good... it's{y}... Twinkle here, sugar. I've been listening to dull calls all night and I need a treat... So tell me, honey... what's the naughtiest thing you did this year?</Operator>"]}
+};
+/* FIRST WORDS: ideas for a character's first line when they come on the line later in the call (after Twinkle puts the caller through, or a handoff). */
+var ENTER={
+santa:["bursts in out of breath from chasing a reindeer","answers with his mouth full of cookie and denies it","thought it was Mrs. Claus calling about the shortbread and is relieved","drops the phone in the sleigh grease first","was asleep in his chair and pretends he was not","answers singing the wrong words to a carol","has just lost an argument with an elf and wants the caller's vote","is stuck halfway into his boots","was mid beard comb and has the comb stuck","answers in a very official voice, then laughs and gives up"],
+mrs:["wipes flour off the phone before she speaks","shushes Santa in the background first","has just caught someone with a hand in the cookie jar","is counting stitches and asks the caller to hold one second","answers with oven mitts on and nearly drops the phone","has just won at cards against the elves","was told the caller was on the line and came running in her slippers","tastes something from a spoon and approves before saying hello"],
+rusty:["answers mid complaint about something else entirely","groans that it is his break","drops a hammer on his foot as he picks up","thought it was the boss and sounds guilty","answers with a mouth full of candy cane","is annoyed that Twinkle put the call through without asking","has glue on his hands and the phone is now stuck to him","pretends the line is bad so he can hang up, then gives in"],
+rudolph:["knocks the phone over with his nose first","whispers because he thinks he is in trouble","sneezes and his nose flashes","says hello twice because his voice cracked the first time","asks if he is on speaker","was mid carrot and apologises for crunching"],
+twinkle:["tangles two lines and apologises to the wrong caller first","pops a bubble of candy cane gum before she speaks","says she is putting the call through with a different sound effect of her own","warns the caller, kindly, about the mood of whoever they asked for","hums hold music herself for a second","reads the caller's name off her card as if it is very grand"]
+};
+function fill(s,name){name=String(name||"").trim();
+  s=s.replace(/\{n\}/g,name?" "+name:"").replace(/\{c\}/g,name?", "+name:"").replace(/\{y\}/g,name?" "+name:" you").replace(/ ?\{h\}/g,function(m){return (m.charAt(0)===" "?" ":"")+(name||"Hey")});
+  return s.replace(/\s+([,.!?])/g,"$1").replace(/(\.\.\.) +\.\.\./g,"$1")}
+function openPool(who,tier){
+  var key=TIER[String(tier)]||T,p=OPEN[who]||OPEN.santa,g=key===X?"x":key===A?"adult":key===T?"teen":"clean";
+  return p[g]||(g==="x"?p.adult:null)||(g==="teen"?p.clean:null)||p.clean;
+}
+/* the first line of a call: a different one each time for this character and audience */
+function opening(from,tier,name){
+  var who=from==="operator"?"twinkle":(OPEN[from]?from:"santa"),used=loadUsed(),line=deal(openPool(who,tier),1,used)[0];
+  saveUsed(used);return fill(line,name);
+}
+function firstWords(tier,lead,used){
+  var out=[],k;for(k in ENTER){if(k===lead)continue;var g=deal(ENTER[k],1,used);if(g.length)out.push(NAMES[k]+" "+g[0])}
+  return " FIRST WORDS: every call must begin differently, so nobody opens with a stock greeting. The first time each of these comes on the line this call, start from this idea in your own words, then greet the caller: "+out.join("; ")+". Santa says Ho ho ho at most once in the call and never as the first words of a handoff.";
+}
+
 function note(tier,opts){
   opts=opts||{};
   var key=TIER[String(tier)]||T,used=loadUsed(),parts=[],c={},k;
@@ -498,10 +685,11 @@ function note(tier,opts){
     var who=lead==="mrs"?"mrs":lead==="rusty"?"rusty":lead==="twinkle"?"twinkle":"santa";
     s+=" IF ASKED ARE YOU REAL, something like: "+deal(REAL[who],1,used)[0];
   }
+  if(!opts.topUp)s+=firstWords(tier,lead,used);
   saveUsed(used);
   return s;
 }
-var api={note:note,dial:dial,TONE:TONE,START:START,BANK:BANK,RUSTY_GTA:RUSTY_GTA,RUSTY_HIGH:RUSTY_HIGH,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
+var api={note:note,opening:opening,OPEN:OPEN,ENTER:ENTER,dial:dial,TONE:TONE,START:START,BANK:BANK,RUSTY_GTA:RUSTY_GTA,RUSTY_HIGH:RUSTY_HIGH,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 if(typeof window!=="undefined")window.NorthPoleComedy=api;
 })();
