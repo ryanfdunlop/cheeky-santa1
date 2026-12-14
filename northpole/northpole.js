@@ -89,6 +89,18 @@ function preloadRest(){
   if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,800);
 }
 
+/* ---------- Santa Studio v5 rig (switch: ?rig=1 once, ?rig=0 to turn off; needs WebGL, else the classic picture stays) ---------- */
+var RIG={want:false,rig:null,loading:null,r:"Listening",level:0,talk:false};
+try{var rq=/[?&]rig=([01])/.exec(location.search);if(rq)localStorage.setItem("santa.rig",rq[1]);RIG.want=localStorage.getItem("santa.rig")==="1"}catch(e){RIG.want=/[?&]rig=1/.test(location.search)}
+function rigOn(){return RIG.want&&!!RIG.rig&&!snack&&!toast&&flyAt<-1e8&& /* toasts and the flight use the classic frames */ RIG.rig.has(S.who)&&!RIG.rig.lost()}
+function rigLoad(){
+  if(!RIG.want||RIG.loading)return RIG.loading;
+  RIG.loading=new Promise(function(res){var sc=document.createElement("script");sc.src=BASE+"rig.js?v=7.3";sc.onload=res;sc.onerror=res;document.head.appendChild(sc)})
+    .then(function(){return Promise.all([need("santa"),need("jolly"),loadImg("cookies"),loadImg("mrs"),loadImg("rusty"),loadImg("cast"),loadImg("rudolph")])})
+    .then(function(r){try{if(window.NorthPoleRig&&art.santa&&art.jolly)RIG.rig=window.NorthPoleRig.create({tiles:art.santa,body:art.jolly,cookies:r[2],mrs:r[3],rusty:r[4],cast:r[5],rudolph:r[6]})}catch(e){RIG.rig=null}});
+  return RIG.loading;
+}
+
 /* ---------- acting state ---------- */
 var allowed=[],reaction="",since=0,until=0,external=0,lastLevel=0,turn=-1,closed=-1,amp=0;
 var lastBlink=0,nextBlink=2200,sips=0,snack=null,deerState={r:"Listening",age:0,blink:false,lean:0,open:false,openAt:0},mrsFrame=0;
@@ -368,15 +380,24 @@ function rudolph(c,t){
   c.save();
   c.translate(px,py);c.rotate(rot);c.scale(zx,zy);c.translate(-264,-264);
   if(fly&&art.fly){x=noseX+(FLY_NOSE[0]-noseX)*w;y=noseY+(FLY_NOSE[1]-noseY)*w;if(fly.flip<0)x=528-x}
+  noseLight(c,x,y,t,shock||shy?.46:nod?.25:0);
+  c.restore();
+  noseRoom(c);
+}
+/* Rudolph's nose light at (x,y) in his 512 px picture space, then the red light it throws on the room */
+function noseLight(c,x,y,t,extra){
   NOSE.boost+=(NOSE.want-NOSE.boost)*(1-Math.exp(-DT/(NOSE.want>NOSE.boost?60:260)));
   var fq=(t-NOSE.flashAt)/520,fl=fq>=0&&fq<1?NOSE.flashK*Math.pow(1-fq,2):0,bo=NOSE.boost+fl;
-  var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0)+bo);
+  var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+extra+bo);NOSE.bo=bo;NOSE.fl=fl;
   var light=c.createRadialGradient(x,y,2,x,y,47+strength*45+bo*120);
   light.addColorStop(0,"#ffac8c");light.addColorStop(.24,"#ff1414");light.addColorStop(.54,"#ff121274");light.addColorStop(1,"#ff000000");
   c.globalAlpha=strength;c.globalCompositeOperation="screen";c.fillStyle=light;var R=100+bo*130;c.fillRect(x-R,y-R,2*R,2*R);
   if(bo>.02){var hot=c.createRadialGradient(x,y,0,x,y,10+bo*26);hot.addColorStop(0,"#ffe6dc");hot.addColorStop(.35,"#ff5a46");hot.addColorStop(1,"#ff201000");
     c.globalAlpha=Math.min(.9,bo*.6);c.fillStyle=hot;c.fillRect(x-60,y-60,120,120)}
-  c.restore();
+  c.globalAlpha=1;c.globalCompositeOperation="source-over";
+}
+function noseRoom(c){
+  var bo=NOSE.bo||0,fl=NOSE.fl||0;
   /* the whole room catches the red light as it builds, and blooms on a flash */
   if(bo>.05){c.save();c.globalCompositeOperation="screen";var room=c.createRadialGradient(225,380,20,225,380,520);
     room.addColorStop(0,"rgba(255,30,20,"+Math.min(.42,bo*.22+fl*.25)+")");room.addColorStop(1,"rgba(110,0,0,0)");c.fillStyle=room;c.fillRect(0,0,450,800);
@@ -395,7 +416,8 @@ function flyPoint(q){
   return {x:225+168*Math.sin(a*2+.3)*(.55+.45*near),y:250+95*Math.sin(a*3+1.1)+150*near,near:near,s:.2+.42*near};
 }
 function flight(t){
-  var e=t-flyAt;if(e<0||e>=flyMs){if(flyAt>-1e8){flyAt=-1e9;if(NP.onland)setTimeout(NP.onland,0)}return null}
+  var e=t-flyAt;if(e<0)return null; /* asked for a moment after this frame began: he takes off on the next one */
+  if(e>=flyMs){if(flyAt>-1e8){flyAt=-1e9;if(NP.onland)setTimeout(NP.onland,0)}return null}
   var q=e/flyMs,p=flyPoint(q),p2=flyPoint(q+.004);
   var vx=(p2.x-p.x)/(.004*flyMs)*1000;
   /* a little crouch, then up; the last stretch eases him back down onto his spot */
@@ -500,6 +522,15 @@ function propDraw(c,t){
 function portrait(c,i,t,sway,beat){
   if(S.who==="operator")return;
   if(toast&&toastDraw(c,i,t))return;
+  if(rigOn()){
+    /* studio rig: same place and size in the room as the classic picture; the rig moves the head, breath, lips and lids itself */
+    var deer=S.who==="rudolph",rr=RIG.r;
+    fg.clearRect(0,0,450,800);
+    if(RIG.rig.render(fg,t,{who:S.who,mood:rr,level:RIG.level,talking:RIG.talk,room:i,ss:slowFps?1:2,
+      nose:deer?function(g,x,y){noseLight(g,x,y,t,rr==="Shocked"||rr==="Shy"?.46:rr==="Yes"?.25:0)}:null})){
+      tint(i,t);c.drawImage(figures,0,0);if(deer)noseRoom(c);return;
+    }
+  }
   if(S.who==="mrs"){
     /* whole-frame character, composed in render(): she breathes from the bottom edge (which stays off screen) */
     var h=554,grow=.004*M.talk+beat*.0145+M.kick+.011*M.say;
@@ -569,6 +600,7 @@ function relight(i,t,k){
   if(fire||sky||!cool){fg.globalAlpha=k*p*f;fg.fillStyle=sky?"#70ffdf":"#ffb943";fg.fillRect(0,0,450,800)}
   fg.globalAlpha=1;fg.globalCompositeOperation="source-over";
 }
+function tint(i,t){relight(i,t,1)}
 function paint(t,sway,beat){
   var c=sc,i=S.location,w=941/3,h=1672/3;
   /* the room sits a hair oversized and drifts very slowly, like a hand-held camera; it never shows an edge */
@@ -655,6 +687,7 @@ function render(t){
   mouthModel(talking);
   M.kick=kq<1?.007*Math.sin(Math.PI*Math.min(1,kq*1.6))*(1-kq):0;
   M.px=2*Math.sin(t*.00023+1.3)+.8*Math.sin(t*.00061);M.py=2.2*Math.sin(t*.00019)+.8*Math.cos(t*.00053);
+  if(rigOn()){RIG.r=r;RIG.level=level;RIG.talk=t-lastLevel<400&&level>.02;show(t,0,0);return}
   if(S.who==="mrs"){
     /* her head holds one steady painting per mood; only her mouth and eyelids move on top of it */
     mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:r==="Jolly"?2:0;
@@ -723,6 +756,7 @@ function setWho(who,snap){
   if(CAST.indexOf(who)<0||who===S.who)return false;
   if(snap!==false&&screen&&art[S.who]&&snapshot(480)){zoomAt=fadeAt;holding=fadeAt}
   if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
+  if(RIG.rig)RIG.rig.cancel();
   if(toast){var tc=toast.cb;toast=null;if(tc)try{tc(false)}catch(e){}}
   prop=null;vis=0;visNow=0;visAt=-1e9;gaze.on=false;gaze.a=0;browA=0;turnK=0;turnNext=0;
   S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";mouthOpen=0;closing=0;flyAt=-1e9;loadFor(who);snackSheets().forEach(need);toastSheets().forEach(need);refresh(false);return true;
@@ -733,7 +767,7 @@ var NP={
     screen=canvas;canvas.width=450;canvas.height=800;sc=canvas.getContext("2d");makeBuffers();
     NP.setup(opts||{});
     document.addEventListener("visibilitychange",function(){if(document.hidden)NP.pause();else if(startAt)NP.resume()});
-    return loadFor(S.who).then(function(){preloadRest()});
+    return loadFor(S.who).then(function(){preloadRest();rigLoad()});
   },
   /* validated session settings adapter */
   setup:function(o){
@@ -745,6 +779,7 @@ var NP={
     if(o.ambience!==undefined)S.ambience=clamp(o.ambience,0,1,.75);
     if(o.snow!==undefined)S.snow=!!o.snow;
     if(o.fps!==undefined){var nf=Math.round(clamp(o.fps,15,60,30));if(nf!==S.fps){S.fps=nf;nextDue=0;lateRun=0}}
+    if(o.rig!==undefined){RIG.want=!!o.rig;if(RIG.want&&screen)rigLoad()}
     refresh(false);
     if(typeof o.personality==="string"&&baselines().indexOf(o.personality)>=0)S.personality=o.personality;
     snackSheets().forEach(need);toastSheets().forEach(need);
@@ -764,6 +799,12 @@ var NP={
   action:function(id,name,cb){
     if(id!==turn||id<=closed||menu().indexOf(name)<0||snack)return false;
     if(name==="Spiked eggnog"&&(S.tier<2||S.who!=="rusty"))return false;
+    /* studio rig: Santa's treats use his own arm; Rusty's spiked eggnog (adult tiers only, checked above) uses his sleeve and glass */
+    if(rigOn()&&(S.who==="santa"||name==="Spiked eggnog")){
+      var rusty=S.who==="rusty";
+      if(!RIG.rig.treat(name,function(ok){if(ok&&rusty&&S.tier>=2)sips=Math.min(3,sips+1);if(cb)try{cb(ok)}catch(e){}}))return false;
+      reaction="";until=0;return true;
+    }
     if(S.who==="rusty"&&!(art.nog&&art.nog[menu().indexOf(name)*3]))return false;
     if(S.who==="santa"&&!art.cookies)return false;
     reaction="";until=0;if(running)snapshot(240);snack={name:name,start:now(),row:menu().indexOf(name),cb:cb};return true;
@@ -800,14 +841,26 @@ var NP={
   onland:null,
   star:function(){if(SKY.indexOf(S.location)<0||meteorStart>=0)return false;meteorStart=now();meteorDir=-meteorDir;return true},
   onstar:null,
+  /* v5 rig speech: who is speaking, the letters and the time each is heard (performance.now clock), and when the piece ends.
+     With no letter times pass the words as one string and the start time: speech(who,"text",start,end). speech(null) clears. */
+  speech:function(who,chars,times,end){
+    if(!RIG.rig)return false;
+    if(!who){RIG.rig.speech("",null);return true}
+    if(typeof chars==="string")RIG.rig.speechText(who,chars,+times,+end);else RIG.rig.speech(who,chars,times,end);
+    return true;
+  },
+  /* no letter times (the Android app): give the rig the words now being spoken and it follows them by ear */
+  script:function(who,text){if(!RIG.rig)return false;return RIG.rig.script(who,text)},
+  rig:function(){return RIG.rig&&RIG.want?RIG.rig.stats():null},
   glow:function(level,flash){NOSE.want=Math.max(0,Math.min(1.5,+level||0));if(flash){NOSE.flashAt=now();NOSE.flashK=Math.max(.3,Math.min(1.6,+flash))}},
   interrupt:function(){
     closed=turn;until=0;reaction="";external=0;vis=0;visNow=0;visAt=-1e9;prop=null;
+    if(RIG.rig){RIG.rig.speech("",null);RIG.rig.cancel()}
     if(toast){if(running)snapshot(220);var tc=toast.cb;toast=null;if(tc)try{tc(false)}catch(e){}}
     if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
   },
   end:function(){NOSE.want=0;NOSE.flashAt=-1e9;
-    NP.interrupt();sips=0;storyUsed=[];startAt=0;flyAt=-1e9;NP.onland=null;turnK=0;
+    NP.interrupt();sips=0;storyUsed=[];startAt=0;flyAt=-1e9;NP.onland=null;turnK=0;if(RIG.rig)RIG.rig.reset();
     NP.pause();
     if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
   },
@@ -827,7 +880,7 @@ var stories=[
  "Do you remember the Sears Wish Book? What page did you turn to first?"];
 var storyUsed=[];
 function memory(){
-  if(snack||S.who!=="santa")return false;
+  if(snack||S.who!=="santa"||(RIG.rig&&RIG.rig.busy()))return false;
   var choices=(S.tier<0?[2,1,6,0,4,5,7]:stories.map(function(_,i){return i})).filter(function(i){return storyUsed.indexOf(i)<0});
   if(!choices.length)return false;
   var id=choices[Math.floor(Math.random()*choices.length)];storyUsed.push(id);

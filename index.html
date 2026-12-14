@@ -505,6 +505,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       <label class="slide">Volume <input type="range" id="sfxSl" min="0" max="100" value="60"></label>
       <p class="hint" id="sfxHint">Ringtone, room sounds and the switchboard. They drop back while someone is talking.</p>
     </div>
+    <div><h3 id="rigLbl">New cast animation (test)</h3>
+      <div class="row"><button type="button" class="wide" id="rigBtn" aria-pressed="false">New animation off</button></div>
+      <p class="hint">Studio 7.3: springy faces, real blinks and lips shaped to each word, for Santa, Mrs. Claus, Rusty and Rudolph.</p>
+    </div>
     <div class="v4box xtra"><h3 id="v4Lbl">North Pole V4 (painted cast)</h3>
       <div class="opts" role="group" aria-labelledby="v4Lbl">
         <button type="button" id="v4Off" data-v="0" aria-pressed="true">Paper art</button>
@@ -1009,7 +1013,7 @@ function v4Tier(){var t=parseInt(store.get("aud","-1"),10);return (t>=-1&&t<=1)?
 function v4Ready(){return V4.on&&V4.np}
 function v4Load(){
   if(V4.np||V4.loading)return V4.loading;
-  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.23";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
+  V4.loading=new Promise(function(res){var sc=document.createElement("script");sc.src="northpole/northpole.js?v=4.53";sc.onload=function(){res(window.NorthPole||null)};sc.onerror=function(){res(null)};document.head.appendChild(sc)})
   .then(function(np){
     if(!np){V4.on=false;store.set("v4","0");syncV4();caption("none","The painted art did not load. Using the paper art.");return null}
     var bk=document.createElement("canvas");bk.id="v4Back";bk.width=45;bk.height=80;bk.setAttribute("aria-hidden","true");$("artSlot").appendChild(bk);
@@ -1256,7 +1260,7 @@ function silentMic(on){try{var md=navigator.mediaDevices;if(!md)return false;if(
   md.getUserMedia=function(){var C=window.AudioContext||window.webkitAudioContext,c=new C(),d=c.createMediaStreamDestination(),g=c.createGain();g.gain.value=0;var o=c.createOscillator();o.connect(g);g.connect(d);o.start();return Promise.resolve(d.stream)};return true}catch(e){return false}}
 var micMode=store.get("mic2","open"),micLive=false;
 var resp={raw:"",segs:[],said:0,timers:[],tl:[],seg:-1};
-function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[];resp.tl=[]}
+function clearTimers(){resp.timers.forEach(clearTimeout);resp.timers=[];resp.tl=[];if(V4.np&&V4.np.speech)V4.np.speech(null)}
 /* Speech timeline: every letter of the audio has a time. Once per picture frame the page jumps to the newest letter that is due,
    so a late frame catches up in one step and never replays the mouth shapes it missed. */
 var TL={raf:0,iv:null};
@@ -1271,7 +1275,7 @@ function tlRun(){if(!TL.raf)TL.raf=requestAnimationFrame(function f(){TL.raf=tlP
   if(!TL.iv)TL.iv=setInterval(function(){if(!tlPump()&&!resp.tl.length){clearInterval(TL.iv);TL.iv=null}},200)} /* the slow timer keeps captions moving if the screen is not being painted */
 function newResponse(){clearTimers();resp.raw="";resp.segs=[];resp.said=0;resp.pos=0;resp.seg=-1;resp.cues=[];resp.cueDone=0}
 function setRaw(raw){resp.raw=raw;resp.segs=segments(raw);eveWatch(raw);try{cueScan()}catch(e){}if(resp.seg>=0)showSeg(resp.seg,true)}
-function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){if(textOnly)caption(s.who,s.text);else{capStart(s.who,s.text);capSaid()}V4.speaker(s.who);snd("speaker",s.who)}}
+function showSeg(i,force){if(i<0||(!force&&i===resp.seg))return;resp.seg=i;var s=resp.segs[i];if(s){if(textOnly)caption(s.who,s.text);else{capStart(s.who,s.text);capSaid()}V4.speaker(s.who);snd("speaker",s.who);if(V4.np&&V4.np.script)V4.np.script(s.who,s.text)}}
 function curWho(){var i=whoAt(resp.segs,Math.max(0,resp.said-1));return i>=0?resp.segs[i].who:"santa"}
 
 function onAlign(a){
@@ -1290,6 +1294,8 @@ function onAlign(a){
   for(var z=q.length-1;z>=0;z--)if(q[z].close&&q[z].at>=t0)q.splice(z,1);
   chars.forEach(function(ch,i){q.push({at:t0+(st[i]||0),ch:ch,mark:marks[i]})});
   var end=(st[chars.length-1]||0)+(du[chars.length-1]||80);
+  /* v5 rig: whole words with their real times, so the lips make each word's shapes */
+  if(V4.np&&V4.np.speech&&!V4.mute&&st.length)V4.np.speech(si0>=0?resp.segs[si0].who:"santa",chars,chars.map(function(_,i){return t0+(st[i]||0)}),t0+end);
   q.push({at:t0+end+60,close:true});q.sort(function(a,b){return a.at-b.at});tlRun();
 }
 
@@ -1596,7 +1602,7 @@ $("eveSkip").addEventListener("click",function(){var m=eveMode();if(m)m.skip()})
 $("eveEnd").addEventListener("click",eveStop);
 eveSync();
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-15-eve-14";
+var BUILD="2026-12-15-eve-15";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
@@ -1710,6 +1716,9 @@ function checkCode(c,t){
 }
 ROOMS.forEach(function(r,i){var o=document.createElement("option");o.value=String(i);o.textContent=r;$("roomSel").appendChild(o)});
 $("roomSel").addEventListener("change",function(){store.set("room",this.value);if(status==="idle"){pickRoom();if(V4.np)V4.np.setup({location:V4.room})}else caption("none","The new room starts on the next call.")});
+(function(){var rq=/[?&]rig=([01])/.exec(location.search);if(rq)store.set("rig",rq[1])})();
+function syncRig(){var on=store.get("rig","0")==="1";$("rigBtn").setAttribute("aria-pressed",String(on));$("rigBtn").textContent=on?"New animation on":"New animation off"}
+$("rigBtn").addEventListener("click",function(){var on=store.get("rig","0")!=="1";store.set("rig",on?"1":"0");syncRig();if(V4.np)V4.np.setup({rig:on})});syncRig();
 $("snowBtn").addEventListener("click",function(){var on=store.get("snow","1")!=="1";store.set("snow",on?"1":"0");syncV4();if(V4.np)V4.np.setup({snow:on})});
 $("ambSl").addEventListener("input",function(){store.set("amb",this.value);if(V4.np)V4.np.setup({ambience:this.value/100})});
 $("powSl").addEventListener("input",function(){store.set("pow",this.value);if(V4.np)V4.np.setup({intensity:this.value/100})});

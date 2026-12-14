@@ -56,3 +56,25 @@ Built from the "North Pole V4, Christmas Eve and gifts" pack by `tools/build-art
 - Gift pictures: `northpole/props.json` is the fixed list (107 items, one small picture each in `northpole/props/`). Words from the call are matched against it and one picture shows beside the speaker for about three seconds. Repeats are held back for 30 seconds. The GTA VI case shows on the 9 to 17 audience and up, never on the little-kid or family settings. The 10 adult items live in `northpole/adult/` and are only fetched on an unlocked 18+ call; they are dropped when the audience goes back down or the call ends. These are public static files, so this keeps adult pictures off kids' calls, it does not make them secret.
 - Christmas Eve (Settings): Off, Leaving soon (Santa answers but has to go and deliver), In the air (the first call to Santa shows the sleigh crossing the sky, then Mrs. Claus takes the call in her kitchen; after that Santa is hidden and his calls go to her until "Play the sleigh flyby again" or Off). Code in `northpole/eve/`. Santa's radio line is `northpole/eve/santa-line.mp3`, recorded with his own ElevenLabs voice; without that file the flyby plays with bells and subtitles only.
 - Tests: `node tests/test-eve.cjs` (the pack's state test) and `tests/app-test.js` (the real page in an emulated phone with a stand-in for the ElevenLabs call).
+
+## Studio 7.3 rig (behind a switch)
+
+`northpole/rig.js` is the character rig from North Pole Studio 7.3 (it began as Santa Studio v5), ported for calls.
+The paintings are warped on a WebGL mesh (brows, cheeks, lip corners, jaw, beard, ears), the eyelids slide over the
+eye, and the lips make each word's shapes. It covers Santa, Mrs. Claus, Rusty and Rudolph and uses the art already in
+`northpole/`.
+
+- Switch: Settings, New cast animation (test). Or open the page once with `?rig=1` / `?rig=0`. Off by default.
+  Without WebGL, or with the switch off, the classic picture stays.
+- `northpole.js` still owns the frame loop, the rooms, the lighting, the nose show and the API. It calls
+  `rig.render()` once a frame from `portrait()`; there is no second animation loop and no browser voice.
+- Lips: `NorthPole.speech(who, chars, times, end)` gives the rig the letters of a piece of audio and when each is
+  heard (the call page does this in `onAlign`). `NorthPole.script(who, text)` is the fallback when no times arrive:
+  the rig follows the words by ear. `NorthPole.speech(null)` clears. `NorthPole.rig()` returns its state.
+- Moods: the call's mood names are mapped to the studio's in `MOODS` (Santa) and `GUEST` (the others). Rudolph's
+  Yes and No, Mrs. Claus's Knowing and Laughing, and Rusty's Laughing and Shocked also start a gesture.
+- Treats: Santa's cookie, milk and gingerbread use his own arm and connected glove. Rusty's spiked eggnog (adult
+  tiers only, same gate as before) uses the rig; his cookie and milk keep the classic painted frames.
+- Rudolph's nose light, glow show and room glow are the existing ones, drawn at the rig's nose position.
+- Not ported: the studio's Twinkle switchboard, face fit tool, portrait import, fly preview and demo voice.
+- `santa-studio/` is the stand-alone studio page the rig came from.
