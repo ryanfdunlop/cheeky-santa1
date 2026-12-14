@@ -133,6 +133,11 @@ button{cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .sheet{position:fixed;inset:0;background:rgba(6,18,14,.82);display:flex;align-items:flex-end;z-index:60}
 .sheet[hidden]{display:none}
+/* Done stays pinned to the bottom of Settings, clear of the phone's own buttons */
+.sheetin>*{flex:0 0 auto}
+.sheet .sheetin{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#closeSheet{position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 10px 2px var(--cream),0 30px 0 10px var(--cream)}
+body.appwrap .sheet{top:22px;bottom:28px}
 .sheetin{width:100%;max-width:520px;margin:0 auto;background:var(--cream);color:var(--ink);border-top:4px solid var(--ink);
   border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:90%;overflow:auto}
 .sheetin h2{font-family:var(--font-display);font-weight:400;font-size:24px;margin:0}
