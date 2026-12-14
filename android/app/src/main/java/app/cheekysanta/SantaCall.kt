@@ -13,9 +13,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,14 +23,12 @@ import org.json.JSONObject
  */
 class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit) {
     companion object {
-        const val SITE = "https://ryanfdunlop.github.io"
         const val SDK_VERSION = "0.13.1"
     }
 
     private val ctx = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val http = OkHttpClient()
     private var session: ConversationSession? = null
     private var job: Job? = null
     private var lastLevel = 0L
@@ -45,26 +40,6 @@ class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit
         val o = JSONObject()
         try { o.build() } catch (_: Throwable) {}
         main.post { if (gen == generation) emit(name, o) }
-    }
-
-    /** The agent only accepts calls from Ryan's own site, so the app asks for its call token as that site. */
-    private fun fetchToken(agentId: String): Pair<String?, String> {
-        return try {
-            val req = Request.Builder()
-                .url("https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=$agentId&source=android_sdk&version=$SDK_VERSION")
-                .header("Accept", "application/json")
-                .header("Origin", SITE)
-                .header("Referer", "$SITE/cheeky-santa1/")
-                .build()
-            http.newCall(req).execute().use { r ->
-                val body = r.body?.string().orEmpty()
-                if (!r.isSuccessful) return null to "token HTTP ${r.code} ${body.take(200)}"
-                val t = JSONObject(body).optString("token")
-                if (t.isBlank()) null to "token reply had no token" else t to "token ok"
-            }
-        } catch (e: Throwable) {
-            null to "token error ${e.javaClass.simpleName} ${e.message}"
-        }
     }
 
     private fun toMap(o: JSONObject?): Map<String, Any>? {
@@ -96,15 +71,8 @@ class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit
             try {
                 val agentId = opts.getString("agentId")
                 val textOnly = opts.optBoolean("textOnly", false)
-                var token: String? = null
-                if (!textOnly) {
-                    val (t, note) = withContext(Dispatchers.IO) { fetchToken(agentId) }
-                    token = t
-                    send(gen, "log") { put("text", note) }
-                }
                 val cfg = ConversationConfig(
-                    agentId = if (token == null) agentId else null,
-                    conversationToken = token,
+                    agentId = agentId,
                     textOnly = textOnly,
                     dynamicVariables = toMap(opts.optJSONObject("dynamicVariables")),
                     useMediaStream = opts.optBoolean("mediaStream", false),
