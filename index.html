@@ -696,7 +696,7 @@ var store={get:function(k,d){try{var v=localStorage.getItem("santa."+k);return v
            set:function(k,v){try{localStorage.setItem("santa."+k,v)}catch(e){}}};
 /* Test flags, off by default: ?debug=1 shows an on-screen call log, ?safe=1 runs a bare call (no sound effects, wake lock,
    buzz or auto reload), ?rtc=1 uses the WebRTC connection instead of the websocket one. */
-var DBG=/[?&]debug=1/.test(location.search),SAFE=/[?&]safe=1/.test(location.search),RTC=/[?&]rtc=1/.test(location.search),DBG_T0=Date.now(),DBG_LOG=[];
+var DBG=/[?&]debug=1/.test(location.search),SAFE=/[?&]safe=1/.test(location.search),RTC=/[?&]rtc=1/.test(location.search),PLAIN=/[?&]plainmic=1/.test(location.search),DBG_T0=Date.now(),DBG_LOG=[];
 function dbg(t){if(!DBG)return;try{var line=((Date.now()-DBG_T0)/1000).toFixed(1)+" "+t;DBG_LOG.push(line);var el=document.getElementById("dbgLog");
   if(!el){var w=document.createElement("div");w.id="dbgWrap";w.style.cssText="position:fixed;left:0;right:0;bottom:0;max-height:38%;z-index:99;background:rgba(0,0,0,.82);color:#9f9;font:11px/1.25 monospace;overflow:auto;padding:4px 6px;pointer-events:auto";
     var b=document.createElement("button");b.textContent="Copy log";b.style.cssText="position:sticky;top:0;float:right;font:700 12px sans-serif;padding:6px 10px;border-radius:8px;border:0;background:#fd6;color:#000";
@@ -707,7 +707,7 @@ if(DBG){window.addEventListener("error",function(e){dbg("ERROR "+(e.message||"")
   window.addEventListener("unhandledrejection",function(e){dbg("REJECT "+String(e.reason&&e.reason.message||e.reason).slice(0,160))});
   document.addEventListener("visibilitychange",function(){dbg("visibility "+document.visibilityState)});
   document.addEventListener("DOMContentLoaded",function(){dbg("UA "+navigator.userAgent);dbg("flags safe="+SAFE+" rtc="+RTC+" build="+(typeof BUILD!=="undefined"?BUILD:"?"))});
-  try{var md0=navigator.mediaDevices;if(md0&&md0.getUserMedia){var g0=md0.getUserMedia.bind(md0);md0.getUserMedia=function(c){dbg("getUserMedia ask "+JSON.stringify(c).slice(0,140));
+  try{var md0=navigator.mediaDevices;if(md0&&md0.getUserMedia){var g0=md0.getUserMedia.bind(md0);md0.getUserMedia=function(c){if(PLAIN&&c&&c.audio){c={audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}};dbg("plainmic: voice processing off")}dbg("getUserMedia ask "+JSON.stringify(c).slice(0,140));
     return g0(c).then(function(st){var tr=st.getAudioTracks()[0];dbg("getUserMedia ok "+(tr?tr.label.slice(0,40)+" "+JSON.stringify(tr.getSettings()).slice(0,160):"no track"));
       if(tr){tr.addEventListener("ended",function(){dbg("mic track ended")});tr.addEventListener("mute",function(){dbg("mic track muted")});tr.addEventListener("unmute",function(){dbg("mic track unmuted")})}return st},
       function(e){dbg("getUserMedia FAIL "+e.name+" "+e.message);throw e})}}}catch(e){}}
@@ -1319,7 +1319,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){if(SAFE)return;try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14y";
+var BUILD="2026-12-14z";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&!SAFE&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 
