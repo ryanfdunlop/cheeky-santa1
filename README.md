@@ -20,3 +20,17 @@ window.SantaArt = {
 
 Anything left out falls back to the paper cut-out art (and does nothing if that art was removed).
 The call screen, captions, settings and the ElevenLabs call do not depend on the art.
+
+## North Pole V4 (painted cast)
+
+Turned on per phone in the gear menu (Painted V4), or with `?v4=1` (and `?v4=0` to turn it off). Off by default, so the paper art keeps working.
+
+- `northpole/northpole.js` is the live renderer, loaded only when V4 is on. Art is the V4 package converted to WebP (4.7 MB instead of 28 MB). The eggnog row is a separate file that only loads on adult calls.
+- `studio/` is the original V4 debug studio with the PNGs, for checking art. It is not linked from the call.
+- `agent-prompt.md` is the ElevenLabs agent prompt as last set.
+- Audience (Settings, "Who's on the call?"): Under 9, Family and 9 to 17 are remembered. 18+ and Adults Only X need a tap to confirm, last for one call only, and their instructions are sent only during that call.
+- Who's on the line: Santa, Mrs. Claus, Rusty or Rudolph ring you, or "Call the North Pole" gets Twinkle the operator. The page passes the first line as the `opening` dynamic variable.
+- Agent tools used by V4: `react` {character, expression, durationMs}, `snack` {item, character}, `rudolph` {action}.
+- Longest call: 3, 5 or 10 minutes. Santa gets a nudge to say goodbye 25 seconds before the end. The agent itself also stops at 600 seconds.
+
+Window API: `NorthPole.setup({character, tier, location, snow, ambience, intensity})`, `cue(turn, expression, ms)`, `level(turn, 0..1)`, `action(turn, snack)`, `interrupt()`, `end()`, `options()`.

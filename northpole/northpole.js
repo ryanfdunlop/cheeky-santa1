@@ -1,0 +1,530 @@
+/* North Pole V4 live renderer.
+   Ported from the V4 debug studio (studio/studio.js) for the live call page.
+   No studio controls, no captions or labels on the image, no file picker.
+   Public API: window.NorthPole (see README "North Pole V4"). */
+(function(){
+"use strict";
+var BASE=(document.currentScript&&document.currentScript.src||"").replace(/[^\/]*$/,"");
+var now=function(){return performance.now()};
+var CAST=["santa","mrs","rusty","rudolph","operator"]; /* operator: the switchboard, room only, nobody on screen */
+var ROOMS=["Fireside","Toy workshop","Mrs. Claus's bakery","Reindeer stable","Sleigh rooftop","Northern lights","North Pole mailroom","Christmas tree","Ice palace"];
+var SKY=[4,5,8];
+var NEEDS={santa:["santa","jolly"],mrs:["mrs"],rusty:["rusty","cast"],rudolph:["rudolph"],operator:[]};
+var art={operator:[]};
+
+/* ---------- settings (validated) ---------- */
+var S={who:"santa",tier:-1,location:0,personality:"",intensity:.74,ambience:.75,snow:true,fps:30};
+function clamp(v,a,b,d){v=Number(v);return isFinite(v)?Math.min(b,Math.max(a,v)):d}
+
+/* ---------- assets: textures cached once, active character first ---------- */
+var imgs={},waiting={};
+function loadImg(n){
+  if(imgs[n])return imgs[n];
+  imgs[n]=new Promise(function(res){var i=new Image();i.decoding="async";i.onload=function(){res(i)};i.onerror=function(){res(null)};i.src=BASE+n+".webp"});
+  return imgs[n];
+}
+function tiles(img,count,d,mrs){
+  var out=[];
+  for(var i=0;i<count;i++){
+    var tile=document.createElement("canvas");tile.width=tile.height=418;var g=tile.getContext("2d");
+    if(mrs)g.drawImage(img,416*(i%3)+3,[0,419,835][Math.floor(i/3)],409,[411,407,409][Math.floor(i/3)],0,0,418,418);
+    else g.drawImage(img,i%3*d+2,Math.floor(i/3)*d+2,d-4,d-4,0,0,418,418);
+    out.push(tile);
+  }
+  return out;
+}
+function need(n){
+  if(art[n]||waiting[n])return waiting[n]||Promise.resolve();
+  waiting[n]=loadImg(n).then(function(img){
+    if(!img)return;
+    if(n==="santa"||n==="rusty"||n==="cookies")art[n]=tiles(img,9,418);
+    else if(n==="mrs")art[n]=tiles(img,9,418,true);
+    else if(n==="rudolph")art[n]=tiles(img,6,512);
+    else if(n==="rusty-snacks")art.nog=tiles(img,6,418).concat(art.nog?art.nog.slice(6):[]);
+    else if(n==="rusty-nog"){var row=tiles(img,3,418);art.nog=(art.nog||[]).slice(0,6);while(art.nog.length<6)art.nog.push(null);art.nog=art.nog.concat(row)}
+    else art[n]=img;
+  });
+  return waiting[n];
+}
+/* adult assets are gated: the eggnog row is a separate file, only fetched for adult tiers */
+function snackSheets(){return S.who==="santa"?["cookies"]:S.who==="rusty"?(S.tier>=2?["rusty-snacks","rusty-nog"]:["rusty-snacks"]):[]}
+function ready(who){return NEEDS[who].every(function(n){return n==="jolly"||n==="cast"?!!art[n]:!!art[n]})&&!!art.places}
+function loadFor(who){return Promise.all(["places"].concat(NEEDS[who]).map(need))}
+function preloadRest(){
+  var later=CAST.filter(function(c){return c!==S.who});
+  var go=function(){later.forEach(function(c){NEEDS[c].forEach(need)});snackSheets().forEach(need)};
+  if(window.requestIdleCallback)requestIdleCallback(go,{timeout:2500});else setTimeout(go,800);
+}
+
+/* ---------- acting state ---------- */
+var allowed=[],reaction="",since=0,until=0,external=0,lastLevel=0,turn=-1,closed=-1,amp=0;
+var lastBlink=0,nextBlink=2200,sips=0,snack=null,deerState={r:"Listening",age:0,blink:false,lean:0,open:false,openAt:0},mrsFrame=0;
+var rareAt=now()+15000;
+/* motion state: everything is driven by elapsed time, nothing by frame counts */
+var DT=33,prevT=0,shape=0,shapeAt=0,blinkDur=140,twoBlink=false,lastR="",kickAt=-1e9,noseX=273,noseY=292;
+var M={b:0,x:0,r:0,talk:0,kick:0,px:0,py:0};
+var RAD=.017453;
+function ease(q){q=q<0?0:q>1?1:q;return q*q*(3-2*q)}
+/* mouth shape from the smoothed voice level, with hysteresis and a short hold so it never chatters:
+   0 quiet, 2 or 4 mid shapes, 3 wide */
+function voiced(t){
+  var want=amp>(shape===3?.52:.62)?3:amp>(shape?.09:.14)?(Math.sin(t*.014)>.6?4:2):0;
+  if(want!==shape&&t-shapeAt>=(want?75:55)){shape=want;shapeAt=t}
+  return shape;
+}
+/* blink envelope 0..1: quick close, slower open */
+function lid(t){var x=t-lastBlink;return x>=blinkDur?0:ease(Math.min(x/45,(blinkDur-x)/70))}
+function allowList(who,tier){
+  var a=["Listening","Jolly","Cheeky","Shocked","Laughing"];
+  if(tier<0)a=["Listening","Jolly","Cheeky","Laughing"];
+  if(tier>=0&&who==="santa")a.push("Sad");
+  if(tier>=1)a.push("Grumpy");
+  if(tier>=2)a.push("Angry","Crazed","Tipsy","Rude");
+  if(tier===3)a.push("Furious","Drunk","Roast");
+  if(who==="mrs")a=["Listening","Jolly","Knowing","Wink","Shocked","Laughing"];
+  if(who==="rudolph")a=["Listening","Smile","Yes","No","Shocked","Shy"];
+  if(who==="operator")a=["Listening"];
+  return a;
+}
+function baselines(){return allowed.filter(function(r){return ["Laughing","Shocked","Yes","No","Wink"].indexOf(r)<0})}
+function defaultMood(){return S.who==="mrs"||S.who==="rudolph"?"Listening":S.who==="santa"?"Jolly":S.tier>=2?"Cheeky":"Jolly"}
+function menu(){if(S.who==="rudolph"||S.who==="mrs"||S.who==="operator")return [];return ["Cookie","Milk"].concat(S.who==="santa"?["Gingerbread"]:S.tier>=2?["Spiked eggnog"]:[])}
+function refresh(keepMood){
+  allowed=allowList(S.who,S.tier);
+  var base=baselines();
+  if(!keepMood||base.indexOf(S.personality)<0)S.personality=base.indexOf(S.personality)>=0?S.personality:defaultMood();
+  if(allowed.indexOf(reaction)<0){reaction="";until=0}
+}
+function act(r,ms){
+  if(allowed.indexOf(r)<0)return false;
+  reaction=r;since=now();until=since+(r==="Laughing"?1390:(ms||2900));return true;
+}
+
+/* ---------- canvases ---------- */
+var screen=null,sc=null,ctx=null,face,patch,figures,fg,mist,fog,rays,xfade,xf,faceMix,mouthMix,deerMix;
+var fadeAt=-1e9,fadeMs=380,zoomAt=-1e9,holding=0;
+function mk(w,h){var c=document.createElement("canvas");c.width=w;c.height=h;return c}
+function makeBuffers(){
+  ctx=mk(418,418).getContext("2d");
+  face=mk(418,418);patch=face.getContext("2d");
+  figures=mk(450,800);fg=figures.getContext("2d");
+  faceMix=mixer(418);mouthMix=mixer(418);deerMix=mixer(418);
+  mist=mk(150,96);fog=mist.getContext("2d");rays=fog.createImageData(150,96);
+  xfade=mk(450,800);xf=xfade.getContext("2d");
+}
+
+/* running dissolve: a small buffer that eases toward its target image (exact linear blend, alpha safe).
+   It costs one extra draw only while something is changing, and holds no frame history. */
+function mixer(d){var c=mk(d,d);return {c:c,g:c.getContext("2d"),d:d,key:null,group:null,left:0,last:0}}
+function mixTo(m,src,key,group,t,tau,ox,oy){
+  var g=m.g;ox=ox||0;oy=oy||0;
+  if(m.group!==group||m.key===null){m.group=group;m.key=key;m.left=0;g.globalCompositeOperation="copy";g.drawImage(src,ox,oy);g.globalCompositeOperation="source-over"}
+  else{
+    if(key!==m.key){m.key=key;m.left=1}
+    if(m.left>0){
+      var a=1-Math.exp(-Math.min(120,Math.max(1,t-m.last))/tau);m.left*=1-a;
+      if(m.left<.03){m.left=0;g.globalCompositeOperation="copy";g.drawImage(src,ox,oy)}
+      else{g.globalCompositeOperation="destination-out";g.globalAlpha=a;g.fillStyle="#000";g.fillRect(0,0,m.d,m.d);g.globalCompositeOperation="lighter";g.drawImage(src,ox,oy);g.globalAlpha=1}
+      g.globalCompositeOperation="source-over";
+    }
+  }
+  m.last=t;return m.c;
+}
+/* dissolve the whole picture from a snapshot of what is on screen now (character, room and snack changes) */
+function snapshot(ms,t){
+  if(!screen||!xf)return false;
+  xf.globalCompositeOperation="copy";xf.drawImage(screen,0,0);xf.globalCompositeOperation="source-over";
+  fadeAt=t||now();fadeMs=ms;return true;
+}
+
+/* feathered feature masks (V2 masks, kept as supplied) */
+var layers=new WeakMap();
+function layer(tile,part,elf){
+  var cache=layers.get(tile);if(!cache){cache={};layers.set(tile,cache)}
+  if(!cache[part]){
+    var surface=mk(418,418),g=surface.getContext("2d");
+    var oval=function(x,y,rx,ry,angle,solid){
+      g.save();g.translate(x,y);g.rotate(angle);g.scale(rx,ry);
+      var grad=g.createRadialGradient(0,0,0,0,0,1);grad.addColorStop(0,"white");
+      for(var i=0;i<=16;i++){var u=i/16;grad.addColorStop(solid+(1-solid)*u,"rgba(255,255,255,"+(1-u*u*(3-2*u))+")")}
+      g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
+    };
+    if(part==="mouth"){if(elf)oval(215,272,106,69,.12,.61);else oval(235,289,119,80,-.035,.59)}
+    else{
+      if(elf)oval(187,155,52,38,.23,.46);else oval(177,177,51,33,-.12,.47);
+      if(part==="blink"){if(elf)oval(279,177,51,38,.21,.47);else oval(272,171,51,33,-.06,.47)}
+    }
+    g.globalCompositeOperation="source-in";g.drawImage(tile,0,0);cache[part]=surface;
+  }
+  return cache[part];
+}
+function feature(tile,part,elf,alpha){
+  if(alpha<=.01)return;
+  ctx.globalAlpha=alpha>1?1:alpha;ctx.drawImage(layer(tile,part,elf),0,0);ctx.globalAlpha=1;
+}
+
+/* ---------- atmosphere (behind the faces) ---------- */
+var flakes=[];for(var n=0;n<134;n++)flakes.push([n*127%450,n*193%800,1+(n%7)*.29]);
+var windows=[[[0,53,77,314],[404,37,46,263]],[[10,41,150,296]],[[247,0,203,270]],null,null,null,[[310,53,140,340]],[[0,66,103,400]],null];
+var bulbs=[
+ [[78,31],[113,19],[158,35],[172,96],[255,68],[297,109],[318,62],[210,156],[261,171],[52,299],[113,301],[391,292]],
+ [[245,82],[277,26],[217,182],[331,162],[406,215],[62,601],[373,606]],
+ [[55,67],[76,16],[97,56],[142,22],[203,38],[261,18],[315,53],[383,20],[426,39],[224,196],[166,182]],
+ [[23,69],[41,89],[72,107],[180,84],[202,58],[250,36],[282,47],[315,64],[377,80]],
+ [[64,219],[92,202],[405,272],[388,244],[26,230]],
+ [],
+ [[45,21],[100,54],[153,95],[188,124],[259,111],[38,96],[73,157],[20,209],[95,137]],
+ [[270,59],[234,98],[289,109],[232,159],[311,152],[335,182],[183,204],[248,206],[354,221],[390,251],[144,260],[409,307],[52,468],[36,517],[424,534],[65,581],[108,624],[357,625],[404,570],[377,655],[80,728]],
+ [[95,206],[162,162],[235,214],[378,205],[329,113],[281,195],[115,231],[386,275]]
+];
+var lamps=[[[97,218],[129,218],[341,217],[370,212]],[[209,152]],[[137,190]],[[146,183]],[[370,492]],[],[[161,236]],[[265,58]],[[24,337]]];
+var skyTick=-1,meteorStart=-1;
+function aurora(c,u){
+  var tick=Math.floor(u*16);
+  if(tick!==skyTick){
+    skyTick=tick;var data=rays.data;
+    for(var x=0;x<150;x++){
+      var p=x/150,a=p*6.3-u*.39,b=p*11+u*.47;
+      var ridge=51+15*Math.sin(a)+7*Math.sin(b)+2*Math.sin(31*p-u);
+      var fold=.65+.17*Math.sin(38*p+u)+.10*Math.cos(94*p-u*2)+.08*Math.cos(167*p+u);
+      var hue=.5+.5*Math.sin(a*.8+u*.75);
+      for(var y=0;y<96;y++){
+        var dy=y-ridge,L=fold*(.45*Math.exp(-Math.abs(dy)/5)+.52*Math.exp(-Math.abs(dy)/(dy<0?23:3))+.32*Math.exp(-Math.abs(y-24-13*Math.cos(b*.61))/9));
+        var j=4*(x+150*y);
+        data[j]=46+86*hue;data[j+1]=255-75*hue;data[j+2]=134+121*hue;data[j+3]=Math.min(255,245*L*Math.min(1,(95-y)/13));
+      }
+    }
+    fog.putImageData(rays,0,0);
+  }
+  c.drawImage(mist,0,0,450,288);
+}
+function atmosphere(c,i,t){
+  var k=S.ambience;
+  if(k){
+    var u=t/1000;
+    c.save();c.globalAlpha=k;c.globalCompositeOperation="screen";
+    var glow=function(x,y,r,color,v){var g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(.28,color+"80");g.addColorStop(1,color+"00");
+      c.globalAlpha=k*v;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)};
+    var sparkle=function(x,y,v,col,size){
+      glow(x,y,size*2.2,col,v*.77);c.globalAlpha=v*k;c.fillStyle="#fffbea";c.beginPath();c.arc(x,y,1+v,0,6.284);c.fill();
+      if(v>.57){var l=(v-.57)*size*2.6;c.beginPath();c.moveTo(x,y-l);c.lineTo(x+.9,y-.7);c.lineTo(x+l*.68,y);c.lineTo(x+.9,y+.7);c.lineTo(x,y+l);c.lineTo(x-.9,y+.7);c.lineTo(x-l*.68,y);c.lineTo(x-.9,y-.7);c.fill()}
+    };
+    if(i===5)aurora(c,u);
+    bulbs[i].forEach(function(p,n){sparkle(p[0],p[1],.14+.86*Math.pow(.5+.5*Math.sin(n*7.81+u*(1.6+n%5*.35)),3),"#ffad43",i===7?10:7)});
+    lamps[i].forEach(function(p,n){
+      var x=p[0],y=p[1],f=.75+.13*Math.sin(7*u+n)+.07*Math.cos(13*u-3*n)+.05*Math.sin(u*19+n*9);
+      glow(x,y,i===0?61:92,"#ff9a2d",f);glow(x,y,18,"#ffcf5b",f);
+      if(i===0){var h=14*f,lean=2.1*Math.sin(u*5+n);c.fillStyle="#fff6c2";c.beginPath();c.moveTo(x,y+4);c.bezierCurveTo(x-6,y,x+lean,y-h*.6,x+lean,y-h);c.bezierCurveTo(x+4,y-h*.4,x+5,y+1,x,y+4);c.fill()}
+    });
+    if(i===0)glow(219,545,250,"#ff731e",.61+.12*Math.sin(7*u)+.09*Math.cos(11*u));
+    if(SKY.indexOf(i)>=0){
+      for(var n2=0;n2<38;n2++){
+        var sx=(n2*171.43+13)%450,sy=(n2*79.71+15)%(i===8?105:177);
+        if(sy>25&&sy<95&&sx>84&&sx<366)continue;
+        sparkle(sx,sy,Math.pow(.5+.5*Math.sin(n2*4.91+u*(1.06+n2%4*.32)),5),"#b1dbff",5.5);
+      }
+      /* rare shooting star, spaced out at random, only in sky scenes */
+      if(meteorStart<0&&startAt&&t>rareAt){meteorStart=t;rareAt=t+40000+Math.random()*50000;meteorDir=-meteorDir;if(NP.onstar)setTimeout(NP.onstar,0)}
+      if(meteorStart>=0){
+        var q=(t-meteorStart)/1260;
+        if(q>=1)meteorStart=-1;
+        else{
+          var dir=meteorDir,mx=dir>0?18+410*q:432-410*q,my=98+107*q,tail=100*Math.sin(Math.PI*q);
+          var g2=c.createLinearGradient(mx-dir*tail,my-tail*.261,mx,my);g2.addColorStop(0,"#93ccff00");g2.addColorStop(1,"#fffef2");
+          c.globalAlpha=k*Math.sin(Math.PI*q);c.strokeStyle=g2;c.lineWidth=2;c.beginPath();c.moveTo(mx-dir*tail,my-tail*.261);c.lineTo(mx,my);c.stroke();
+          sparkle(mx,my,Math.sin(Math.PI*q),"#b0e6ff",9);
+        }
+      }
+    }
+    c.restore();
+  }
+  if(S.snow){
+    var out=!windows[i],u2=t/1000,kk=Math.max(.35,k||.35);
+    c.save();
+    if(!out){c.beginPath();windows[i].forEach(function(r){c.rect(r[0],r[1],r[2],r[3])});c.clip()}
+    for(var f=0;f<flakes.length;f++){
+      var fl=flakes[f],z=fl[2]/3;
+      var xx=((fl[0]+u2*8*z+14*Math.sin(u2*.64+f*7.3)+500)%490)-20,yy=(fl[1]+u2*(14+48*z*z))%812-6;
+      c.globalAlpha=kk*(.29+.61*z);c.fillStyle="#fff";c.beginPath();c.arc(xx,yy,fl[2]*(out?.83:.48),0,Math.PI*2);c.fill();
+    }
+    c.restore();
+  }
+}
+var meteorDir=1;
+
+/* ---------- characters ---------- */
+function rudolph(c,t){
+  var r=deerState.r,age=deerState.age,nod=r==="Yes",no=r==="No",shy=r==="Shy",shock=r==="Shocked";
+  var wave=Math.sin(Math.min(1,Math.max(0,age/1600))*Math.PI*4);
+  /* his mouth opens on the peaks of the voice (above its own running average), so it flaps with syllables */
+  var open=shape===3||(shape>0&&amp>M.talk*.95+.02);
+  if(open!==deerState.open&&t-deerState.openAt>=80){deerState.open=open;deerState.openAt=t}
+  var frame=shy?3:no?4:shock?2:r==="Smile"||deerState.open?1:deerState.blink?5:0;
+  var xy=[[273,292],[273,289],[273,288],[275,313],[287,294],[273,292]][frame];
+  /* the nose light glides with the dissolve instead of jumping between frames */
+  var f=1-Math.exp(-DT/45);noseX+=(xy[0]-noseX)*f;noseY+=(xy[1]-noseY)*f;
+  deerState.lean+=((shy?-.06:0)-deerState.lean)*(1-Math.exp(-DT/110));
+  var x=noseX,y=noseY,sy=.006*M.b+.004*M.talk+M.kick;
+  c.save();
+  c.translate(225+M.x+(no?wave*17:0),560-288*sy-1.2*M.talk+(nod?wave*16:0));
+  c.rotate((no?wave*.065:0)+deerState.lean+M.r*.8*RAD);c.scale(1.16*(1+.002*M.b),1.16*(1+sy));c.translate(-264,-264);
+  c.drawImage(mixTo(deerMix,art.rudolph[frame],frame,"deer",t,45),0,0,512,512);
+  var strength=Math.min(1,.39+.14*Math.sin(t*.005)+.34*amp+(shock||shy?.46:nod?.25:0));
+  var light=c.createRadialGradient(x,y,2,x,y,47+strength*45);
+  light.addColorStop(0,"#ffac8c");light.addColorStop(.24,"#ff1414");light.addColorStop(.54,"#ff121274");light.addColorStop(1,"#ff000000");
+  c.globalAlpha=strength;c.globalCompositeOperation="screen";c.fillStyle=light;c.fillRect(x-100,y-100,200,200);
+  c.restore();
+}
+var EDGES={elf:[
+ "M0 378 Q10 351 35 344 Q58 304 107 329 Q160 261 210 327 L228 370 L197 418 H0Z",
+ "M0 358 L24 329 L59 296 L111 291 L168 244 L226 289 L169 418 H0Z",
+ "M0 388 L38 345 L61 339 L98 340 L134 312 L173 322 L195 365 L168 418 H0Z",
+ "M0 380 L29 328 L71 324 L71 292 Q87 272 176 293 L178 418 H0Z",
+ "M0 338 L48 286 L74 253 L120 247 L141 213 L218 236 L240 270 L157 418 H0Z",
+ "M0 376 L20 353 L46 349 L46 303 Q85 287 154 311 L148 418 H0Z",
+ "M0 321 L30 303 L50 280 L75 292 L97 290 L98 251 L110 247 L123 278 L205 279 L202 418 H0Z",
+ "M0 235 L16 210 L69 192 L114 203 L183 171 L236 218 L180 350 L99 365 L0 402Z",
+ "M0 350 L22 343 L38 317 L69 318 L88 320 L155 326 L194 349 L171 418 H0Z"],
+ santa:[
+ "M0 364 L42 322 L102 310 L177 313 L236 310 L280 366 L273 418 H0Z",
+ "M0 321 L80 273 L162 264 L274 248 L280 350 L200 418 H0Z",
+ "M0 347 L40 314 L106 300 L221 335 L239 418 H0Z",
+ "M0 364 L54 323 L68 291 L180 285 L191 418 H0Z",
+ "M0 333 L54 275 L128 239 L220 201 L248 297 L187 418 H0Z",
+ "M0 372 L36 345 L56 304 L163 308 L169 418 H0Z",
+ "M0 336 L72 285 L200 255 L233 418 H0Z",
+ "M0 315 L76 268 L218 250 L250 418 H0Z",
+ "M0 373 L63 317 L142 264 L219 316 L224 418 H0Z"]};
+var MRS_DX=[0,5,11,0,4,10,-1,4,8],MRS_DY=[0,0,0,1,1,1,0,0,0];
+var edgePaths={};
+function edge(elf,idx){var k=(elf?"e":"s")+idx;return edgePaths[k]||(edgePaths[k]=new Path2D(EDGES[elf?"elf":"santa"][idx]))}
+function portrait(c,i,t,sway,beat){
+  if(S.who==="operator")return;
+  if(S.who==="mrs"){
+    /* whole-frame character: frames dissolve into each other, and she breathes from the bottom edge (which stays off screen) */
+    var h=554,grow=.004*M.talk+beat*.0145+M.kick;
+    c.save();c.translate((i===2?-93:-69)+h/2+M.x,812);c.rotate(M.r*.6*RAD);
+    c.scale(1+.0025*M.b+grow,1+.0065*M.b+grow);
+    /* her nine frames sit a few pixels apart on the sheet; MRS_DX and MRS_DY line them up so her body holds still when the frame changes */
+    c.drawImage(mixTo(faceMix,art.mrs[mrsFrame],mrsFrame,"mrs",t,36,MRS_DX[mrsFrame],MRS_DY[mrsFrame]),-h/2,-h,h,h);c.restore();return;
+  }
+  if(S.who==="rudolph"){rudolph(c,t);return}
+  var elf=S.who==="rusty",body=elf?art.cast:art.jolly;
+  if(!body)return;
+  var x0=elf?790:0;
+  patch.clearRect(0,0,418,418);patch.save();
+  patch.translate(elf?222:227,elf?204:216);patch.scale(elf?115:137,elf?143:152);
+  var grad=patch.createRadialGradient(0,0,0,0,0,1);
+  grad.addColorStop(0,"white");grad.addColorStop(.68,"white");grad.addColorStop(.82,"#ffffffc0");grad.addColorStop(1,"#ffffff00");
+  patch.fillStyle=grad;patch.fillRect(-1,-1,2,2);patch.restore();
+  if(snack){var idx=snack.row*3+((t-snack.start)<925?0:(t-snack.start)<1870?1:2);patch.fillStyle="white";patch.fill(edge(elf,idx))}
+  patch.globalCompositeOperation="source-in";patch.drawImage(ctx.canvas,0,0);patch.globalCompositeOperation="source-over";
+  fg.clearRect(0,0,450,800);fg.save();
+  var z=elf?1.19:1.018,anchor=elf?1202:512,eye=elf?293:221;
+  if(snack){var k=1.19;fg.translate(-21,800-417*k);fg.scale(k/z,k/z);fg.translate((elf?233:225)*z-anchor,(elf?164:173)*z-eye)}
+  else{
+    var dx=[49,-26,27,41,-30,14,-30,41,-19][i];
+    var scale=(elf?.722:(i===0?.466:.61))+[0,.022,.034,0,.016,-.01,.025,0,.01][i];
+    /* breathing: the group swells a touch from the bottom of the picture, so the head and shoulders rise and fall */
+    var y0=elf?391:i===0?211:318,sy=.006*M.b+.004*M.talk+M.kick;
+    fg.translate(225+dx*(elf?1:i===0?0:.48)+M.x,y0-(800-y0)*sy-1.2*M.talk-8*beat);
+    fg.rotate((sway+M.r)*RAD);fg.scale(scale*(1+.0025*M.b+.5*M.kick),scale*(1+sy));fg.translate(-anchor,-eye);
+  }
+  if(!elf)fg.drawImage(body,0,0);else fg.drawImage(body,x0,0,746,1024,x0,0,746,1024);
+  fg.translate(anchor,eye);fg.rotate(elf?.015:0);fg.scale(z,z);
+  fg.drawImage(face,elf?-233:-225,elf?-164:-173);
+  fg.restore();
+  fg.globalCompositeOperation="source-atop";
+  var cool=SKY.indexOf(i)>=0,p=S.ambience;
+  var g=fg.createLinearGradient(0,0,450,0);
+  g.addColorStop(0,cool?"#2779cc50":"#ffa24146");g.addColorStop(.53,cool?"#16235821":"#ffb13504");g.addColorStop(1,cool?"#1428435a":"#421b103a");
+  fg.fillStyle=g;fg.fillRect(0,0,450,800);
+  if(i===0||i===3||i===5){fg.globalAlpha=p*(i===5?.11+.055*Math.sin(t*.001):.11+.027*Math.sin(t*.008)+.017*Math.sin(t*.014));fg.fillStyle=i===5?"#70ffdf":"#ffb943";fg.fillRect(0,0,450,800)}
+  fg.globalAlpha=1;fg.globalCompositeOperation="source-over";c.drawImage(figures,0,0);
+}
+function paint(t,sway,beat){
+  var c=sc,i=S.location,w=941/3,h=1672/3;
+  /* the room sits a hair oversized and drifts very slowly, like a hand-held camera; it never shows an edge */
+  c.save();c.translate(225+M.px,400+M.py);c.scale(1.016,1.016);c.translate(-225,-400);
+  if(art.places)c.drawImage(art.places,i%3*w+2,Math.floor(i/3)*h+2,w-4,h-4,0,0,450,800);
+  var shade=c.createLinearGradient(0,0,0,800);shade.addColorStop(0,"#0415283a");shade.addColorStop(.38,"#04152808");shade.addColorStop(.72,"#04152808");shade.addColorStop(1,"#05142247");
+  c.fillStyle=shade;c.fillRect(0,0,450,800);
+  atmosphere(c,i,t);
+  c.restore();
+  if(snack){
+    var elapsed=t-snack.start,seq=art[S.who==="santa"?"cookies":"nog"];
+    if(seq){
+      var base=snack.row*3;
+      [[0,0],[1,850],[2,1790]].forEach(function(p){var tile=seq[base+p[0]];if(!tile)return;ctx.globalAlpha=Math.max(0,Math.min(1,(elapsed-p[1])/200));ctx.drawImage(tile,0,0)});
+      ctx.globalAlpha=1;
+    }
+  }
+  portrait(c,i,t,sway,beat);
+}
+
+/* ---------- frame loop: elapsed time, never frame counting ---------- */
+var raf=0,running=false,lastDraw=0,drops=0,frames=0,startAt=0;
+function frame(t){
+  raf=requestAnimationFrame(frame);
+  if(t-lastDraw<1000/S.fps-2)return;
+  if(lastDraw&&t-lastDraw>250)drops++;
+  lastDraw=t;frames++;
+  render(t);
+}
+function render(t){
+  var a=art[S.who];
+  if(!a||!art.places){
+    /* art still loading: keep the last picture up for a moment instead of flashing an empty screen */
+    if(holding&&t-holding<4000){sc.drawImage(xfade,0,0);fadeAt=t;zoomAt=t}
+    else{holding=0;sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
+    prevT=t;return;
+  }
+  holding=0;
+  DT=Math.min(120,Math.max(1,t-prevT));prevT=t;
+  if(snack&&t-snack.start>=3400){
+    var done=snack;snack=null;snapshot(240,t);
+    if(done.name==="Spiked eggnog"&&S.tier>=2&&S.who==="rusty")sips=Math.min(3,sips+1);
+    if(done.cb)try{done.cb(true)}catch(e){}
+  }
+  var elf=S.who==="rusty",k=S.intensity;
+  var r=t<until?reaction:S.personality,level=t-lastLevel<160?external:0,age=t-since;
+  amp+=(level-amp)*(1-Math.exp(-DT/(level>amp?31:74)));
+  if(sips&&t>=until)r=sips===1?"Cheeky":sips===2?"Tipsy":"Drunk";
+  if(allowed.indexOf(r)<0)r=S.personality;
+  var laugh=r==="Laughing",beat=laugh&&age<1260?Math.pow(Math.sin(Math.PI*(age%420)/420),2):0;
+  var drunk=r==="Tipsy"||r==="Drunk",mad=["Angry","Furious","Grumpy","Rude"].indexOf(r)>=0,wild=r==="Crazed"||r==="Shocked";
+  var pose=mad?8:wild?6:r==="Sad"||(elf&&(drunk||r==="Roast"||r==="Cheeky"))?7:laugh&&beat>.36?5:r==="Jolly"?2:0;
+  var sh=voiced(t);
+  /* a change of expression gives a tiny settle, and people often blink as their face changes */
+  if(r!==lastR){if(lastR){kickAt=t;if(Math.random()<.4&&nextBlink-t>250)nextBlink=t+60}lastR=r}
+  /* blinks: uneven gaps, the odd quick double blink, the odd long stare; Mrs. Claus waits for a pause in her speech */
+  if(t>nextBlink){
+    if(S.who==="mrs"&&sh)nextBlink=t+220;
+    else{
+      lastBlink=t-18;blinkDur=125+Math.random()*60;
+      if(!twoBlink&&Math.random()<.13){twoBlink=true;nextBlink=t+blinkDur+70+Math.random()*90}
+      else{twoBlink=false;nextBlink=t+(Math.random()<.18?900+Math.random()*900:2000+Math.random()*3400)+(Math.random()<.15?2600:0)}
+    }
+  }
+  var shut=lid(t),blink=shut>.45;
+  /* idle life: breathing, a slow drift of the head and shoulders, a small lift while speaking */
+  var ph=t*.0015,kq=(t-kickAt)/340;
+  M.b=Math.sin(ph+.35*Math.sin(ph));
+  M.x=1.5*Math.sin(t*.00041+.7)+.8*Math.sin(t*.00093);
+  M.r=.3*Math.sin(t*.00033)+.15*Math.sin(t*.00079+2.1);
+  M.talk+=(amp-M.talk)*(1-Math.exp(-DT/110));
+  M.kick=kq<1?.007*Math.sin(Math.PI*Math.min(1,kq*1.6))*(1-kq):0;
+  M.px=2*Math.sin(t*.00023+1.3)+.8*Math.sin(t*.00061);M.py=2.2*Math.sin(t*.00019)+.8*Math.cos(t*.00053);
+  if(S.who==="mrs"){
+    mrsFrame=r==="Wink"?8:r==="Knowing"?7:r==="Shocked"?6:r==="Laughing"?5:blink?1:sh||(r==="Jolly"?2:0);
+    show(t,0,beat*k);return;
+  }
+  if(S.who==="operator"){show(t,0,0);return}
+  if(S.who==="rudolph"){deerState.r=r;deerState.age=age;deerState.blink=blink;show(t,0,0);return}
+  /* the face: pose, mouth and eyes each ease to their target, so nothing snaps */
+  ctx.globalAlpha=1;ctx.drawImage(mixTo(faceMix,a[pose],pose,S.who,t,60),0,0);
+  if(!laugh&&pose!==8&&pose!==6)feature(a[1],"blink",elf,drunk?Math.max(shut,ease((Math.sin(t*.0028)-.9)/.07)):shut);
+  var talking=t-lastLevel<400;
+  var mouth=laugh?(beat>.36?5:4):sh?sh:talking?0:pose;
+  ctx.drawImage(mixTo(mouthMix,layer(a[mouth],"mouth",elf),mouth,S.who,t,laugh?30:38),0,0);
+  if(r==="Cheeky"&&shut<.05)feature(a[1],"wink",elf,ease((Math.sin(t*.003)-.965)/.025));
+  var sway=drunk?(r==="Drunk"?3:1.5)*Math.sin(t*.0027)*k:0;
+  show(t,sway,beat*k);
+}
+/* one finished picture: a character change lands with a small eased push-in (always at or above full size,
+   so no edge can show), then any running dissolve from the previous picture goes on top */
+function show(t,sway,beat){
+  var zq=(t-zoomAt)/640,zoom=zq>=0&&zq<1;
+  if(zoom){var z=1+.034*Math.pow(1-zq,3);sc.save();sc.translate(225,330);sc.scale(z,z);sc.translate(-225,-330)}
+  paint(t,sway,beat);
+  if(zoom)sc.restore();
+  var q=(t-fadeAt)/fadeMs;
+  if(q<1){sc.globalAlpha=1-ease(q);sc.drawImage(xfade,0,0);sc.globalAlpha=1}
+}
+
+/* ---------- public API ---------- */
+function validTurn(id){return Number.isInteger(id)&&id>closed&&id>=turn}
+function setWho(who,snap){
+  if(CAST.indexOf(who)<0||who===S.who)return false;
+  if(snap!==false&&screen&&art[S.who]&&snapshot(300)){zoomAt=fadeAt;holding=fadeAt}
+  if(snack){var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
+  S.who=who;S.personality="";reaction="";until=0;shape=0;lastR="";loadFor(who);snackSheets().forEach(need);refresh(false);return true;
+}
+var NP={
+  rooms:ROOMS.slice(),
+  init:function(canvas,opts){
+    screen=canvas;canvas.width=450;canvas.height=800;sc=canvas.getContext("2d");makeBuffers();
+    NP.setup(opts||{});
+    document.addEventListener("visibilitychange",function(){if(document.hidden)NP.pause();else if(startAt)NP.resume()});
+    return loadFor(S.who).then(function(){preloadRest()});
+  },
+  /* validated session settings adapter */
+  setup:function(o){
+    o=o||{};
+    if(CAST.indexOf(o.character)>=0&&o.character!==S.who)setWho(o.character,false);
+    if(o.tier!==undefined){var tr=Math.round(clamp(o.tier,-1,3,-1));if(tr!==S.tier){S.tier=tr;sips=0;snack=null}}
+    if(o.location!==undefined){var l=o.location;if(typeof l==="string")l=ROOMS.indexOf(l);l=Math.round(clamp(l,0,8,0));if(l!==S.location&&running&&startAt)snapshot(420);S.location=l}
+    if(o.intensity!==undefined)S.intensity=clamp(o.intensity,.1,1,.74);
+    if(o.ambience!==undefined)S.ambience=clamp(o.ambience,0,1,.75);
+    if(o.snow!==undefined)S.snow=!!o.snow;
+    if(o.fps!==undefined)S.fps=Math.round(clamp(o.fps,15,60,30));
+    refresh(false);
+    if(typeof o.personality==="string"&&baselines().indexOf(o.personality)>=0)S.personality=o.personality;
+    snackSheets().forEach(need);
+    return NP.options();
+  },
+  character:function(who){return setWho(who)},
+  options:function(){return {character:S.who,tier:S.tier,personality:S.personality,allowed:allowed.slice(),actions:menu(),sips:sips,location:ROOMS[S.location],locationIndex:S.location,baseline:baselines(),sky:SKY.indexOf(S.location)>=0}},
+  start:function(){startAt=now();rareAt=startAt+20000+Math.random()*30000;NP.resume()},
+  pause:function(){running=false;cancelAnimationFrame(raf)},
+  resume:function(){if(running||!sc)return;running=true;lastDraw=0;raf=requestAnimationFrame(frame)},
+  cue:function(id,r,ms){
+    if(!validTurn(id)||allowed.indexOf(r)<0)return false;
+    if(id>turn){external=0;turn=id}
+    return act(r,Math.max(200,Math.min(6000,Number(ms)||2500)));
+  },
+  level:function(id,v){if(id===turn&&id>closed&&isFinite(v)){external=Math.min(1,Math.max(0,+v));lastLevel=now()}},
+  action:function(id,name,cb){
+    if(id!==turn||id<=closed||menu().indexOf(name)<0||snack)return false;
+    if(name==="Spiked eggnog"&&(S.tier<2||S.who!=="rusty"))return false;
+    if(S.who==="rusty"&&!(art.nog&&art.nog[menu().indexOf(name)*3]))return false;
+    if(S.who==="santa"&&!art.cookies)return false;
+    reaction="";until=0;if(running)snapshot(240);snack={name:name,start:now(),row:menu().indexOf(name),cb:cb};return true;
+  },
+  retro:function(id){return id===turn&&id>closed?memory():false},
+  star:function(){if(SKY.indexOf(S.location)<0||meteorStart>=0)return false;meteorStart=now();meteorDir=-meteorDir;return true},
+  onstar:null,
+  interrupt:function(){
+    closed=turn;until=0;reaction="";external=0;
+    if(snack){if(running)snapshot(220);var c=snack.cb;snack=null;if(c)try{c(false)}catch(e){}}
+  },
+  end:function(){
+    NP.interrupt();sips=0;storyUsed=[];startAt=0;
+    NP.pause();
+    if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
+  },
+  stats:function(){return {frames:frames,longGaps:drops,seconds:startAt?(now()-startAt)/1000:0,turn:turn}}
+};
+
+/* toy memories: returned as text for Santa to riff on, never drawn on the image */
+var stories=[
+ "My first Nintendo had two buttons. How many do you need these days?",
+ "Mrs. Claus named every Cabbage Patch doll. What would you call yours?",
+ "I tried a pogo stick in the workshop. Guess who put a hole in the ceiling?",
+ "Are you on the interweb? The elves say I need a faster sleigh.",
+ "Who fed the Tamagotchi? I thought it was a very small clock.",
+ "I hid a Game Boy in my mitten once. How do you think Mrs. Claus found it?",
+ "The elves made a track for Hot Wheels. It goes all the way to the bakery!",
+ "I asked for a quiet toy in the 90s. Rusty gave me a Furby.",
+ "Do you remember the Sears Wish Book? What page did you turn to first?"];
+var storyUsed=[];
+function memory(){
+  if(snack||S.who!=="santa")return false;
+  var choices=(S.tier<0?[2,1,6,0,4,5,7]:stories.map(function(_,i){return i})).filter(function(i){return storyUsed.indexOf(i)<0});
+  if(!choices.length)return false;
+  var id=choices[Math.floor(Math.random()*choices.length)];storyUsed.push(id);
+  act(id===2?"Laughing":"Cheeky",1800);return stories[id];
+}
+
+window.NorthPole=NP;
+})();
