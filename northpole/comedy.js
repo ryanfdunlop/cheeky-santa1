@@ -378,6 +378,23 @@ x:[
 "Rusty named his GTA VI crew the Naughty List. Recruitment is going very well."]
 };
 
+/* Ryan's second Rusty gag, Adults Only X only: four hundred years of weed and scotch. One is dealt to Rusty on every X call. */
+var RUSTY_HIGH=[
+"Rusty is four hundred years old. It takes more than one fat blunt to get him stoned. It takes six, a nap and a second lunch.",
+"Rusty smokes so much weed he makes Santa stop in Jamaica twice. Once for the kids, once for Rusty's guy.",
+"Rusty got through an entire case of scotch last night and woke up fine. The reindeer he was drinking with did not.",
+"Rusty says the workshop smells of pine and cinnamon. It does not. That is not pine, and Santa has stopped asking.",
+"Rusty hotboxed the sleigh shed. Eight reindeer flew to Norway without the sleigh, and one of them is still giggling.",
+"Rusty's eyes are not red, they are festive.",
+"Rusty rolled a blunt in wrapping paper once. Do not do that. The glitter is still coming up.",
+"Rusty keeps his stash in the box marked Batteries Not Included, because nobody at the Pole has ever opened one.",
+"Rusty says he is not high, he is elevated, and at two feet tall he will take every inch he can fucking get.",
+"Rusty built forty rocking horses stoned and every one of them rocks sideways. Bestseller. Kids love them.",
+"Rusty calls scotch his breakfast juice and a blunt his coffee break. His lunch is also a blunt.",
+"Rusty got the munchies and ate the entire Nice List. It tasted of smugness and paper.",
+"Rusty says four centuries of tolerance means his doctor just writes fuck knows on the chart.",
+"Rusty tells the caller he once out-smoked a whole reggae band, then asked them where the party was."];
+
 /* wrong gift swaps for the wrong gift routine (family and up) */
 var GIFTS={
 family:["one left roller skate","a framed photo of Santa's elbow","a jigsaw of fog","a bag of Christmas lights, already tangled","a raincoat for a goldfish","a recorder with one hole","a calendar of famous hedges","a single sock, with the other one due next year","a kazoo lesson voucher","a snow globe with no snow in it"],
@@ -466,6 +483,7 @@ function note(tier,opts){
   if(opts.topUp){for(k in c)c[k]=c[k]>2?2:c[k]>0?1:0;if(lead!=="rudolph")c.rudolph=0}
   for(k in c){if(c[k]>0){var got=dealMix(BANK[k],key,c[k],used);if(got.length)parts.push(NAMES[k]+": "+got.join(" "))}}
   if(!opts.topUp&&RUSTY_GTA[key]){var gta=deal(RUSTY_GTA[key],1,used);if(gta.length)parts.push("RUSTY'S RUNNING GAG this call (use it once when Rusty speaks, then one callback at most): "+gta[0])}
+  if(!opts.topUp&&key===X){var hi=deal(RUSTY_HIGH,1,used);if(hi.length)parts.push("RUSTY IS HIGH AS A KITE this call (bring it up when Rusty first speaks, then keep it running with new details): "+hi[0])}
   var g=deal(giftPool(key),opts.topUp?3:4,used);
   var s=(opts.topUp?" MORE MATERIAL":" TONIGHT'S MATERIAL")+" (fresh ideas for this call. Work one in about every second or third reply, where it fits what the caller just said, in your own words, each one only once. At most one per reply. Never list them.) "+parts.join(" ");
   if(g.length)s+=" WRONG GIFTS to use this call: "+g.join("; ")+".";
@@ -476,7 +494,7 @@ function note(tier,opts){
   saveUsed(used);
   return s;
 }
-var api={note:note,dial:dial,DIAL:DIAL,BANK:BANK,RUSTY_GTA:RUSTY_GTA,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
+var api={note:note,dial:dial,DIAL:DIAL,BANK:BANK,RUSTY_GTA:RUSTY_GTA,RUSTY_HIGH:RUSTY_HIGH,GIFTS:GIFTS,REAL:REAL,reset:function(){saveUsed([])}};
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 if(typeof window!=="undefined")window.NorthPoleComedy=api;
 })();
