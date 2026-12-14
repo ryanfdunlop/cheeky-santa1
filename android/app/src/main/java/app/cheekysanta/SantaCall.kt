@@ -155,6 +155,14 @@ class SantaCall(context: Context, private val emit: (String, JSONObject) -> Unit
         }
     }
 
+    /** Test builds only: leave a short timing note on the call record (the caller's own ElevenLabs account), then hang up. */
+    fun endWithNote(note: String) {
+        val s = session
+        if (s == null) { end(); return }
+        try { s.sendContextualUpdate(note.take(7000)) } catch (_: Throwable) {}
+        main.postDelayed({ end() }, 450)
+    }
+
     fun contextualUpdate(text: String) { try { session?.sendContextualUpdate(text) } catch (_: Throwable) {} }
     fun userMessage(text: String) { try { session?.sendUserMessage(text) } catch (_: Throwable) {} }
     fun userActivity() { try { session?.sendUserActivity() } catch (_: Throwable) {} }

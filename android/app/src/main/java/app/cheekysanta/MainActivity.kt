@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
         shim = assets.open("shim.js").bufferedReader().use { it.readText() }
         call = SantaCall(this) { name, o -> toPage(name, o) }
 
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this)
         web.setBackgroundColor(Color.rgb(14, 42, 32))
         setContentView(web)
@@ -101,7 +102,24 @@ class MainActivity : AppCompatActivity() {
         c.hide(WindowInsetsCompat.Type.statusBars())
     }
 
+    private var levelBusy = false
+    private var latestLevel: JSONObject? = null
+    private var destroyed = false
+
     private fun toPage(name: String, o: JSONObject) {
+        if (destroyed) return
+        /* Loudness readings are frequent: never let them queue up behind a busy page, only the newest one matters. */
+        if (name == "level") {
+            if (levelBusy) { latestLevel = o; return }
+            levelBusy = true
+            web.evaluateJavascript("window.__santaEvent&&window.__santaEvent('level'," + o.toString() + ")") {
+                levelBusy = false
+                val next = latestLevel
+                latestLevel = null
+                if (next != null && !destroyed) toPage("level", next)
+            }
+            return
+        }
         web.evaluateJavascript("window.__santaEvent&&window.__santaEvent(" + JSONObject.quote(name) + "," + o.toString() + ")", null)
     }
 
@@ -126,6 +144,7 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @JavascriptInterface fun start(json: String) { val o = JSONObject(json); runOnUiThread { startCall(o) } }
         @JavascriptInterface fun end() { runOnUiThread { call.end() } }
+        @JavascriptInterface fun endWithNote(note: String) { runOnUiThread { call.endWithNote(note) } }
         @JavascriptInterface fun setMuted(muted: Boolean) { runOnUiThread { call.setMuted(muted) } }
         @JavascriptInterface fun setVolume(v: Double) { runOnUiThread { call.setVolume(v.toFloat()) } }
         @JavascriptInterface fun contextualUpdate(text: String) { runOnUiThread { call.contextualUpdate(text) } }
@@ -140,5 +159,5 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() { web.onPause(); super.onPause() }
     /* Never leave the microphone live while the app is out of sight. */
     override fun onStop() { if (!isChangingConfigurations && call.active) call.end(); super.onStop() }
-    override fun onDestroy() { call.destroy(); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { destroyed = true; call.destroy(); web.destroy(); super.onDestroy() }
 }
