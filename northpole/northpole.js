@@ -374,12 +374,21 @@ function paint(t,sway,beat){
 
 /* ---------- frame loop: elapsed time, never frame counting ---------- */
 var raf=0,running=false,lastDraw=0,drops=0,frames=0,startAt=0;
+/* Frame pacing: frames are due on a fixed beat (so a late frame does not push every later one back), a missed beat is
+   counted as soon as a frame arrives more than half a beat late, and if painting cannot keep up with 60 a second the
+   picture settles at 30 instead of stuttering between the two. */
+var nextDue=0,slowFps=0,costAvg=0,lateRun=0,missed=0;
 function frame(t){
   raf=requestAnimationFrame(frame);
-  if(t-lastDraw<1000/S.fps-2)return;
-  if(lastDraw&&t-lastDraw>250)drops++;
+  var fps=slowFps&&S.fps>slowFps?slowFps:S.fps,iv=1000/fps;
+  if(nextDue&&t<nextDue-2)return;
+  var gap=lastDraw?t-lastDraw:iv;
+  if(lastDraw&&gap>250)drops++;
+  if(lastDraw&&gap>iv*1.5){missed++;lateRun+=2}else lateRun=Math.max(0,lateRun-1);
+  nextDue=(!nextDue||t-nextDue>iv*2)?t+iv:nextDue+iv;
   lastDraw=t;frames++;
-  render(t);
+  var c0=now();render(t);costAvg+=(now()-c0-costAvg)*.08;
+  if(!slowFps&&S.fps>30&&frames>40&&(costAvg>11||lateRun>40)){slowFps=30;nextDue=0}
 }
 function render(t){
   var a=art[S.who];
@@ -477,7 +486,7 @@ var NP={
     if(o.intensity!==undefined)S.intensity=clamp(o.intensity,.1,1,.74);
     if(o.ambience!==undefined)S.ambience=clamp(o.ambience,0,1,.75);
     if(o.snow!==undefined)S.snow=!!o.snow;
-    if(o.fps!==undefined)S.fps=Math.round(clamp(o.fps,15,60,30));
+    if(o.fps!==undefined){var nf=Math.round(clamp(o.fps,15,60,30));if(nf!==S.fps){S.fps=nf;nextDue=0;lateRun=0}}
     refresh(false);
     if(typeof o.personality==="string"&&baselines().indexOf(o.personality)>=0)S.personality=o.personality;
     snackSheets().forEach(need);
@@ -514,7 +523,7 @@ var NP={
     NP.pause();
     if(sc){sc.fillStyle="#0b1620";sc.fillRect(0,0,450,800)}
   },
-  stats:function(){return {frames:frames,longGaps:drops,seconds:startAt?(now()-startAt)/1000:0,turn:turn}}
+  stats:function(){return {frames:frames,longGaps:drops,missed:missed,fps:slowFps&&S.fps>slowFps?slowFps:S.fps,paintMs:Math.round(costAvg*10)/10,seconds:startAt?(now()-startAt)/1000:0,turn:turn}}
 };
 
 /* toy memories: returned as text for Santa to riff on, never drawn on the image */
