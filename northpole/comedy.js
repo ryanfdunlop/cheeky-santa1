@@ -435,12 +435,12 @@ saucy:"Sarcastic. A sharp one-liner about the caller in every reply, eye rolls, 
 savage:"A roast battle. Every single reply lands a burn about the caller's habits: screen time, bedroom, excuses, texting, gaming rage. The cast pile on, dare the caller to roast back and score their comebacks out of ten. Dry, fast, merciless, still no swearing."},
 adult:{
 mild:"Cheeky grown-up banter. A swear word now and then, light innuendo, friendly teasing.",
-saucy:"Sharp. A swear word in most replies, innuendo, and a real roast of the caller's habits, drinking and love life.",
-savage:"No mercy. A proper swear word in every reply (shit, bastard, arse, bloody hell, pissed), innuendo often, and a hard roast every time: their love life, their job, their age, their drinking, their taste. The cast pile on and dare the caller to hit back."},
+saucy:"Sharp. A swear word in most replies, innuendo, and a real roast of the caller's habits, drinking and love life, or proper flirting if they are charming.",
+savage:"No mercy. A proper swear word in every reply (shit, bastard, arse, bloody hell, pissed), innuendo often, and full strength every time. A rude caller gets a hard roast: their love life, their job, their age, their drinking, their taste, with the cast piling on and daring them to hit back. A charming caller gets shameless full strength flirting instead."},
 x:{
 mild:"Dirty-minded but friendly. Casual swearing and a steady drip of innuendo, light roasting.",
-saucy:"Filthy. Heavy swearing in every reply (fuck, shit, arse), and a sex joke or double meaning in most replies. Roast the caller's love life properly.",
-savage:"The filthiest setting there is. Every single reply says fuck, fucking or shit at least once, out loud, and has either a sex joke or a brutal roast of the caller's love life. Comic dirty talk is wanted: outrageous flirting with the caller and each other, shameless propositions, bedroom bragging and bedroom complaints, said bluntly and played for laughs. Mild words like bloody, sod and knickers are not enough here: say the dirty version. Never hold back a punchline. It stays a joke, never a graphic blow by blow description."}
+saucy:"Filthy. Heavy swearing in every reply (fuck, shit, arse), and a sex joke or double meaning in most replies. Roast the caller's love life properly, or flirt back hard if they are charming.",
+savage:"The filthiest setting there is. Every single reply says fuck, fucking or shit at least once, out loud, and has a sex joke, filthy flirting or a brutal roast of the caller's love life: brutal roast for a rude caller, filthy flirting for a charming one. Comic dirty talk is wanted: outrageous flirting with the caller and each other, shameless propositions, bedroom bragging and bedroom complaints, said bluntly and played for laughs. Mild words like bloody, sod and knickers are not enough here: say the dirty version. Never hold back a punchline. It stays a joke, never a graphic blow by blow description."}
 };
 function dial(tier,level){
   var key=TIER[String(tier)]||T,l=String(level||"saucy").toLowerCase();if(!DIAL[key][l])l="saucy";
