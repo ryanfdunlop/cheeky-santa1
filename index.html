@@ -513,6 +513,26 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       </label>
       <p class="hint" id="noseHint">Plays when his nose lights up.</p>
     </div>
+    <div class="tvbox"><h3 id="tvLbl">Party mode on the TV</h3>
+      <div class="opts" role="group" aria-labelledby="tvLbl">
+        <button type="button" id="tvOff" aria-pressed="true">Off</button>
+        <button type="button" id="tvOn" aria-pressed="false">On</button>
+      </div>
+      <p class="hint" id="tvHint">Shows the call sideways with big captions for a TV. Your phone stays the mic and the buttons.</p>
+      <div id="tvMore" hidden>
+        <ol>
+          <li>Swipe down from the top of the phone and tap Cast, Screen Cast or Smart View, then pick the TV.</li>
+          <li>Hold the phone sideways and start a call. The TV shows what the phone shows.</li>
+          <li>Talk to the phone like a microphone when the green Your turn light is on.</li>
+        </ol>
+        <h3 id="tvGuardLbl">Echo guard</h3>
+        <div class="opts" role="group" aria-labelledby="tvGuardLbl">
+          <button type="button" id="tvGuardOff" aria-pressed="false">Off</button>
+          <button type="button" id="tvGuardOn" aria-pressed="true">On</button>
+        </div>
+        <p class="hint">On: the mic closes while the cast talks, so they never hear themselves from the TV speakers. Turn it off only if the sound comes out of the phone and you want to cut in on Santa.</p>
+      </div>
+    </div>
     <h3>Line check</h3>
     <ul class="diag">
       <li><span class="dot" id="dLine"></span><b>North Pole line:</b> <span id="tLine">not connected yet</span></li>
@@ -656,7 +676,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .caption{border-top:2px solid #c9a24a!important;background:linear-gradient(180deg,#fbf3df,#f1e4c4)!important}
 
 </style>
+<link rel="stylesheet" href="party.css">
 <script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.38.0/dist/lib.iife.js"></script>
+<script src="party.js"></script>
 <script>
 (function(){
 "use strict";
@@ -1206,7 +1228,7 @@ $("answerBtn").addEventListener("click",function(){ringStop();lobby(null);startC
 var wake=null;function wakeOn(on){try{if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})}).catch(function(){});else if(!on&&wake){wake.release();wake=null}}catch(e){}}
 lobby("door");
 /* phones keep old copies of the page: if a newer build is online, reload once to get it */
-var BUILD="2026-12-14g";
+var BUILD="2026-12-14tv";
 try{fetch(location.pathname+"?build="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var BUILD="([^"]+)"/);
   if(m&&m[1]!==BUILD&&sessionStorage.getItem("santa.reloaded")!==m[1]&&status==="idle"){sessionStorage.setItem("santa.reloaded",m[1]);location.reload()}}).catch(function(){})}catch(e){}
 

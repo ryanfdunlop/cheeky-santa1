@@ -1,0 +1,78 @@
+/* TV party mode. Applies only when <body class="tv">: party mode is on and the screen is sideways.
+   The phone mirrors its screen to the TV, so every size here is in vh and scales with the TV. */
+body.tv .app{max-width:none;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:
+  radial-gradient(ellipse 90% 70% at 70% 0%,#1f5040 0%,#0d2a21 55%,#081a14 100%)}
+body.tv .stage{grid-column:1;grid-row:1/4;width:62vh;min-height:0;box-shadow:0 0 0 .5vh #7a5516,0 0 0 1vh #e8c066,0 0 0 1.3vh #7a5516,1vh 0 5vh rgba(0,0,0,.6);z-index:1}
+body.tv .callbar{grid-column:2;grid-row:1;padding:3vh 4vh 2vh 6vh;gap:2.4vh;background:none!important;box-shadow:none}
+body.tv .avatar{flex-basis:9vh;height:9vh;font-size:5vh}
+body.tv .callid b{font-size:5.4vh!important}
+body.tv #callState{font-size:3.2vh}
+body.tv .gear{flex-basis:max(44px,8vh);height:max(44px,8vh);opacity:.55}
+body.tv .caption{grid-column:2;grid-row:2;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:1.6vh;overflow:hidden;
+  margin:0 4vh 0 6vh;padding:3vh 4vh!important;border:0!important;border-radius:3vh;
+  box-shadow:0 0 0 .4vh #7a5516,0 0 0 .8vh #e8c066,0 0 0 1.1vh #7a5516,0 2vh 5vh rgba(0,0,0,.5)}
+body.tv .caption .who{align-self:flex-start;font-size:3vh!important;padding:.4vh 2.2vh!important;margin:0 0 1.4vh}
+body.tv #capText{display:block;margin:0;font-size:clamp(20px,6.4vh,80px);line-height:1.22}
+body.tv .capbody{max-height:none;font-size:clamp(20px,6.4vh,80px);overflow:hidden}
+body.tv .caption.long #capText{font-size:clamp(17px,5vh,62px)}
+body.tv .caption.xlong #capText{font-size:clamp(15px,4.1vh,50px)}
+body.tv .you{font-size:3vh;min-height:3.8vh;margin:0;flex:0 0 auto}
+body.tv .vnote{font-size:2.6vh}
+body.tv .controls{grid-column:2;grid-row:3;background:none;padding:2vh 4vh 3vh 6vh;gap:1.4vh}
+body.tv .dock{justify-content:flex-end;gap:3vh;padding:0}
+body.tv .dbtn{width:auto;flex-direction:row;gap:1.8vh}
+body.tv .round,body.tv .round.mic{flex:0 0 auto;width:max(46px,10vh)!important;height:max(46px,10vh)!important}
+body.tv .round svg,body.tv .round.mic svg,body.tv .round.end svg{width:55%;height:55%}
+body.tv .rlbl{margin:0;font-size:max(11px,2.4vh)}
+body.tv input[type=text]{height:max(40px,9vh)}
+body.tv .sq{height:max(40px,9vh)}
+
+/* "your turn" light, the room's cue to talk */
+#tvTurn{display:none}
+body.tv #tvTurn{display:inline-flex;align-items:center;gap:1.4vh;margin-right:auto;padding:1vh 2.6vh;border-radius:99vh;font:800 3vh var(--font-body);letter-spacing:.08em;text-transform:uppercase;
+  color:#cdbb91;background:rgba(0,0,0,.28);box-shadow:0 0 0 1.5px rgba(201,162,74,.6)}
+body.tv #tvTurn::before{content:"";width:2.2vh;height:2.2vh;border-radius:50%;background:#6b7a72}
+body.tv #tvTurn[data-s=go]{color:#fff;background:#1e8c43;box-shadow:0 0 0 1.5px #e8c066,0 0 4vh rgba(63,207,106,.55)}
+body.tv #tvTurn[data-s=go]::before{background:#fff;animation:tvPulse 1s ease-in-out infinite}
+body.tv #tvTurn[data-s=off]{visibility:hidden}
+@keyframes tvPulse{50%{transform:scale(1.5);opacity:.5}}
+
+/* lobby, sideways */
+body.tv .lobby .scr{max-width:none}
+body.tv .door .mid{padding:14vh 4vh 4vh;gap:1vh}
+body.tv .door h1{font-size:22vh}
+body.tv .door .sub{font-size:4.4vh;margin-bottom:5vh}
+body.tv .door .val{height:14vh}
+body.tv .door .star{width:9vh;height:9vh}
+body.tv .goldbtn{height:max(48px,13vh);font-size:max(18px,4.6vh);min-width:36vh}
+body.tv .room .top{min-height:0;padding:2.5vh 4vh 0}
+body.tv .room h2{font-size:7.5vh;margin:0}
+body.tv .room .lead{font-size:3.4vh;margin-bottom:2.5vh}
+body.tv .namebox{width:min(70vh,80%)}
+body.tv .namebox input{height:max(48px,13vh);font-size:max(20px,5vh)}
+body.tv .cards{grid-template-columns:repeat(4,1fr);width:auto;gap:3vh;height:50vh}
+body.tv .card{height:50vh;width:37.5vh;aspect-ratio:auto;border-radius:3vh}
+body.tv .card .plate b{font-size:4.4vh}
+body.tv .card .plate span{font-size:2vh}
+body.tv .opbtn{width:auto;min-height:max(44px,10vh);margin-top:3.5vh;font-size:max(15px,3.2vh);padding:1vh 5vh}
+body.tv .opbtn small{font-size:max(11px,2.2vh)}
+body.tv .pickfoot{padding:0 0 1.5vh;font-size:max(12px,2.4vh)}
+body.tv .pickfoot .textlink{font-size:max(12px,2.4vh);padding:1vh}
+body.tv .ring .mid{flex-direction:row;flex-wrap:wrap;align-content:center;justify-content:center;column-gap:6vh;padding:4vh;text-align:left}
+body.tv .ring .mid .sc{flex-basis:100%;text-align:center;font-size:3vh;margin-bottom:5vh}
+body.tv .ring .face{width:40vh;margin:2vh 0 0;order:1}
+body.tv .ring .rwho{order:2;font-size:12vh}
+body.tv .ring .where{order:3;flex-basis:100%;text-align:center;font-size:4vh;margin-top:3vh}
+body.tv .ring .acts{justify-content:center;gap:24vh;padding:0 4vh 5vh}
+body.tv .ring .act{font-size:max(13px,3vh);gap:1.4vh}
+body.tv .ring .act .b{width:max(56px,15vh);height:max(56px,15vh)}
+body.tv .sheet{align-items:center}
+body.tv .sheetin{border-radius:18px;max-height:94%}
+
+/* settings block */
+.tvbox{display:flex;flex-direction:column;gap:8px}
+.tvbox h3{margin:6px 0 0}
+.tvbox ol{margin:0;padding-left:20px;font:600 14px/1.45 var(--font-body)}
+.tvbox #tvMore[hidden]{display:none}
+#tvMore{display:flex;flex-direction:column;gap:8px}
+@media (prefers-reduced-motion:reduce){body.tv #tvTurn[data-s=go]::before{animation:none}}
